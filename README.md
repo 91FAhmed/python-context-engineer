@@ -15,7 +15,7 @@
 ## See it in action
 
 <p align="center">
-  <img src="assets/ctxeng-workflow-demo.gif" width="960" alt="Animated ctxeng demo: build focused context with a short CLI command and inspect the selected files">
+  <img src="assets/ctxeng-demo.gif" alt="ctxeng demo" width="700" />
 </p>
 
 ### Full narrated walkthrough
