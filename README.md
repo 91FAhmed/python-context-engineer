@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://pypi.org/project/ctxeng/"><img src="https://img.shields.io/pypi/v/ctxeng?label=PyPI" alt="PyPI version"></a>
   <a href="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml"><img src="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://codecov.io/gh/Sayeem3051/python-context-engineer"><img src="https://codecov.io/gh/Sayeem3051/python-context-engineer/branch/main/graph/badge.svg" alt="Codecov coverage"></a>
   <a href="https://img.shields.io/pypi/pyversions/ctxeng"><img src="https://img.shields.io/pypi/pyversions/ctxeng" alt="Python versions"></a>
   <a href="https://github.com/sayeem3051/python-context-engineer/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sayeem3051/python-context-engineer" alt="MIT license"></a>
 </p>
