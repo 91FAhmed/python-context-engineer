@@ -12,7 +12,13 @@
   <a href="https://github.com/sayeem3051/python-context-engineer/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sayeem3051/python-context-engineer" alt="MIT license"></a>
 </p>
 
-## Walkthrough video
+## See it in action
+
+<p align="center">
+  <img src="assets/ctxeng-workflow-demo.gif" width="960" alt="Animated ctxeng demo: build focused context with a short CLI command and inspect the selected files">
+</p>
+
+### Full narrated walkthrough
 
 This narrated walkthrough shows the task workflow, why files are selected, Git review context, profiling, and the benchmark scope.
 
