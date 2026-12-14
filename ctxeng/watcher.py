@@ -106,9 +106,8 @@ class ContextWatcher:
     def notify_change(self, abs_path: Path) -> None:
         """Record a changed path and schedule a debounced rebuild."""
         resolved = abs_path.resolve()
-        if self.output_file:
-            if resolved == self.output_file:
-                return
+        if self.output_file and resolved == self.output_file:
+            return
         rel = self._to_rel(abs_path)
         if rel.is_relative_to(Path(".ctxeng/traces")) or rel.is_relative_to(Path(".ctxeng/snapshots")):
             return

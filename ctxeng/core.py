@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import time
+from pathlib import Path
 
 from ctxeng.ast_skeleton import python_skeleton
 from ctxeng.costs import estimate_cost, matched_pricing_model
