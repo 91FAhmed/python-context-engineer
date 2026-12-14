@@ -1,753 +1,355 @@
-# ctxeng — Python Context Engineering Library
+# ctxeng
+
+**Build focused, reviewable context from a codebase for any LLM.**
+
+`ctxeng` is a local-first Python library and CLI. Give it a development task and it scans your repository, ranks relevant files, explains what it selected, and formats a bundle to fit a token budget. Use it for debugging, implementation, code review, and understanding unfamiliar projects.
 
 <p align="center">
-  <strong>Stop copy-pasting files into ChatGPT.<br>
-  Build the perfect LLM context from your codebase, automatically.</strong>
+  <a href="https://pypi.org/project/ctxeng/"><img src="https://img.shields.io/pypi/v/ctxeng?label=PyPI" alt="PyPI version"></a>
+  <a href="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml"><img src="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://img.shields.io/pypi/pyversions/ctxeng"><img src="https://img.shields.io/pypi/pyversions/ctxeng" alt="Python versions"></a>
+  <a href="https://github.com/sayeem3051/python-context-engineer/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sayeem3051/python-context-engineer" alt="MIT license"></a>
 </p>
+
+## Walkthrough video
+
+This narrated walkthrough shows the task workflow, why files are selected, Git review context, profiling, and the benchmark scope.
 
 <p align="center">
-  <a href="https://pypi.org/project/ctxeng/"><img src="https://img.shields.io/pypi/v/ctxeng?color=blue&label=pypi&cacheSeconds=3600" alt="PyPI"></a>
-  <a href="https://github.com/sayeem3051/python-context-engineer/actions"><img src="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://codecov.io/gh/Sayeem3051/python-context-engineer"><img src="https://codecov.io/gh/Sayeem3051/python-context-engineer/branch/main/graph/badge.svg" alt="Coverage"></a>
-  <a href="https://pypi.org/project/ctxeng/"><img src="https://img.shields.io/pypi/pyversions/ctxeng?cacheSeconds=3600" alt="Python"></a>
-  <img src="https://img.shields.io/github/license/sayeem3051/python-context-engineer?cacheSeconds=3600" alt="License">
-  <a href="https://pepy.tech/project/ctxeng"><img src="https://static.pepy.tech/badge/ctxeng/month" alt="Downloads"></a>
+  <video controls width="100%" src="https://github.com/sayeem3051/python-context-engineer/raw/refs/heads/main/assets/ctxeng-walkthrough-v2.mp4">
+    <a href="assets/ctxeng-walkthrough-v2.mp4">Watch or download the ctxeng walkthrough (MP4)</a>
+  </video>
 </p>
 
-<p align="center">
-  <img src="assets/ctxeng-demo.gif" alt="ctxeng demo" width="800">
-</p>
+## Get started
 
----
+Install the CLI and generate context for a task:
 
-**Context engineering** is the new prompt engineering.
-The quality of your LLM's output depends almost entirely on *what you put in the context window* — not how you phrase the question.
+```bash
+python -m pip install ctxeng
+ctx f "Fix the expired login session refresh bug" -o context.md
+```
 
-`ctxeng` solves this automatically:
+Open `context.md`, review its contents, and paste it into your preferred LLM. `ctxeng` builds the context locally and does not send your repository to an LLM service.
 
-- **Scans your codebase** and scores every file for relevance to your query
-- **Ranks by signal** — keyword overlap, AST symbols, git recency, import graph
-- **Fits the budget** — smart truncation keeps the best parts within any model's token limit
-- **Ships ready to paste** — XML, Markdown, or plain text output that works with Claude, GPT-4o, Gemini, and every other model
+### The short commands
 
----
+```bash
+ctx f "Fix the expired login session refresh bug"  # Build task context
+ctx r                                             # Build context for Git changes
+ctx why "Trace the login session refresh flow"    # Explain file selection
+ctx p "Trace the login session refresh flow"      # Profile build stages
+ctx info                                          # Show repository information
+```
 
-## Why ctxeng vs Cursor / Copilot?
+`ctx` is a short entry point for `ctxeng`. You can also use the full form, for example `ctxeng build "Fix the login bug"`. Run `ctx --help` or `ctx f --help` for command options.
 
-Cursor and Copilot are great for **in-editor assistance**. `ctxeng` is different: it’s a **local-first context builder** that creates a *portable*, *reproducible* context bundle you can use with **any** LLM (chat UI, API, CI).
-
-What you get with `ctxeng` that “just ask the editor” usually doesn’t solve well:
-
-- **Deterministic context selection**: explicit scoring + ranking signals (keyword, AST, git recency, import graph, optional semantic).
-- **Token-budget guarantee**: builds a context that *fits* your model window via budgeting + smart truncation.
-- **Safety by default**: secrets/PII redaction happens before token counting, tracing, or output.
-- **RAG for big repos**: chunk-level retrieval (embeddings optional, lexical fallback).
-- **Operational workflows**: tracing + snapshots + `ctxeng ci` for pipeline runs and reproducible artifacts.
-
-If you want the shortest summary: **Cursor/Copilot help you ask; ctxeng helps you package the right evidence reliably.**
-
----
-
-## Visual: what ctxeng does
+## A typical development workflow
 
 ```mermaid
 flowchart LR
-  U["You and your task"] --> C["ctxeng"]
-  R["Your repo"] --> C
-  C --> O["LLM ready context"]
-  O --> A["LLM"]
-  A --> B["Better answers"]
+    T[Describe a task] --> S[Scan and rank repository files]
+    S --> E[Explain matches and exclusions]
+    E --> B[Build a redacted, budget-aware bundle]
+    B --> R[Review context.md]
+    R --> L[Share with your chosen LLM]
 ```
 
-Docs:
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)
-- [`docs/FAQ.md`](docs/FAQ.md)
+### 1. Build context for a task
 
-One small dependency ([pathspec](https://pypi.org/project/pathspec/)) powers ``.ctxengignore`` (gitignore-style patterns). Works with any LLM.
-
----
-
-## Installation
+Be specific about the behavior, area of the code, and constraints. The task text is used as a selection query as well as the instruction included in the context.
 
 ```bash
-# Core install (includes .ctxengignore support)
-pip install ctxeng
-# pathspec is included automatically
+ctx f "Trace login refresh and fix expired sessions without changing the public API" -o context.md
 ```
 
-For accurate token counting (strongly recommended):
+The default output is Markdown. Choose another format with `--fmt xml` or `--fmt plain`.
+
+### 2. Inspect why files were selected
 
 ```bash
-pip install "ctxeng[tiktoken]"
+ctx why "Trace login refresh and fix expired sessions"
 ```
 
-For file watching (used by `ctxeng watch` when that command is available):
+The explanation includes the ranking signals and matched terms available for the build, along with recorded exclusions such as ignore rules, file-size limits, and token-budget decisions. Use it to refine the query or add filters if the context needs adjustment.
+
+### 3. Review current Git changes
 
 ```bash
-pip install "ctxeng[watch]"
+ctx r -o review-context.md
 ```
 
-For semantic similarity scoring (optional local embeddings):
+This uses the current Git change set and reports staged, unstaged, untracked, and renamed paths. Deleted paths are reported as diagnostics because their current file contents are unavailable. You can set a comparison point with `--git-base main`.
+
+### 4. Profile a slow or large repository
 
 ```bash
-pip install "ctxeng[semantic]"
+ctx p "Trace how login sessions are refreshed"
 ```
 
-Default semantic model is `all-mpnet-base-v2`. Override with `--semantic-model` when building context.
+The profile separates stages such as scanning, ranking, retrieval, import expansion, redaction, token counting, and budget checks. Timings depend on the repository, machine, and enabled features; compare repeated runs in the same environment.
 
-For one-line LLM calls:
+## What ctxeng does
 
-```bash
-pip install "ctxeng[anthropic]"    # Claude
-pip install "ctxeng[openai]"       # GPT-4o
-pip install "ctxeng[all]"          # everything
-```
+- **Finds relevant files** using task terms, paths, Python symbols, Git activity, and local import relationships.
+- **Makes selection inspectable** with score explanations and exclusion details.
+- **Builds Git review context** from changed paths, including staged, unstaged, untracked, and renamed files.
+- **Respects project guidance** by including relevant `AGENTS.md` and `CLAUDE.md`, and task-matched `CONTRIBUTING.md` files by default. Disable this with `--no-guidance`.
+- **Fits a context budget** and emits Markdown, XML, or plain text. `tiktoken` is optional for more accurate token estimates.
+- **Redacts common secret and personal-information patterns** before output by default.
+- **Supports larger codebases** with optional chunk retrieval, semantic ranking, tracing, snapshots, and CI workflows.
 
----
+`ctxeng` ranks files with heuristics; relevance scores are not calibrated probabilities. Always review the bundle. Pattern-based redaction is a helpful filter, not a guarantee that every sensitive value is removed.
 
-## Quickstart
+## Install options
 
-### Start in 30 seconds
+The core package requires Python 3.10 or newer. Install optional dependencies only for features you use.
 
-```bash
-pip install ctxeng
-ctxeng build "Fix the auth bug" --git-diff --fmt markdown --output ctx.md
-```
+| Feature | Install command |
+| --- | --- |
+| More accurate token counting | `pip install "ctxeng[tiktoken]"` |
+| File watching | `pip install "ctxeng[watch]"` |
+| Semantic similarity ranking | `pip install "ctxeng[semantic]"` |
+| Additional tree-sitter symbols | `pip install "ctxeng[ast]"` |
+| Anthropic integration | `pip install "ctxeng[anthropic]"` |
+| OpenAI integration | `pip install "ctxeng[openai]"` |
+| LangChain integration | `pip install "ctxeng[langchain]"` |
+| All optional features | `pip install "ctxeng[all]"` |
 
-Open `ctx.md` and paste it into your LLM.
+The default build does not call a model. Optional semantic ranking runs with local embeddings; the first use may require the selected model to be available locally. LLM client integrations are invoked only when you explicitly call them.
 
-### Python API
+## Selection and context preparation
 
-```python
-from ctxeng import ContextEngine
+The build follows four stages:
 
-engine = ContextEngine(root=".", model="claude-sonnet-4")
-ctx = engine.build("Fix the authentication bug in the login flow")
+1. **Discover files.** Walk the repository and apply built-in exclusions, `.gitignore` and `.ctxengignore` rules, include/exclude patterns, allow/deny path filters, and the maximum file-size limit.
+2. **Rank candidates.** Score task and path matches, Python AST symbols, and recent Git activity. Semantic similarity is optional. `--no-git` disables the Git-recency signal.
+3. **Add related context.** Follow local Python imports by default. Optional RAG retrieves relevant file chunks; guidance files can also be included when relevant.
+4. **Prepare the bundle.** Apply redaction, estimate token use, fit files to the budget, and render the chosen output format.
 
-print(ctx.summary())
-# Context summary (12,340 tokens / 197,440 budget):
-#   Included : 8 files
-#   Skipped  : 23 files (over budget)
-#   Est. cost: ~$0.037 (claude-sonnet-4)
-#   [████████  ] 0.84  src/auth/login.py
-#   [███████   ] 0.71  src/auth/middleware.py
-#   [█████     ] 0.53  src/models/user.py
-#   [████      ] 0.41  tests/test_auth.py
-#   ...
+### Ignore rules
 
-# Paste directly into your LLM
-print(ctx.to_string())
-```
-
-### Fluent Builder API
-
-```python
-from ctxeng import ContextBuilder
-
-ctx = (
-    ContextBuilder(root=".")
-    .for_model("gpt-4o")
-    .only("**/*.py")
-    .exclude("tests/**", "migrations/**")
-    .from_git_diff()                        # only changed files
-    .with_system("You are a senior Python engineer. Be concise.")
-    .build("Refactor the payment module to use async/await")
-)
-
-print(ctx.to_string("markdown"))
-```
-
-### One-line LLM call
-
-```python
-from ctxeng import ContextEngine
-from ctxeng.integrations import ask_claude
-
-engine = ContextEngine(".", model="claude-sonnet-4")
-ctx = engine.build("Why is the test_login test failing?")
-
-response = ask_claude(ctx)
-print(response)
-```
-
-### CLI
-
-```bash
-# Build context for a query and print to stdout
-ctxeng build "Fix the auth bug"
-
-# Focused on git-changed files only
-ctxeng build "Review my changes" --git-diff
-
-# Target a specific model with markdown output
-ctxeng build "Refactor this" --model gpt-4o --fmt markdown
-
-# Save to file
-ctxeng build "Explain the payment flow" --output context.md
-
-# Project stats
-ctxeng info
-```
-
----
-
-## Real-world impact (Before vs After)
-
-**Without ctxeng** (typical outcome when you paste a few files / vague snippets):
-
-- Misses the real failing module
-- Suggests changes that don’t match your codebase
-- Spends tokens asking for more files
-
-**With ctxeng** (same question, but with an evidence-packed context):
-
-- Gets the right files (ranked) on the first try
-- Uses imports + git recency to pull relevant neighbors
-- Fits your model window automatically and stays reproducible (trace/snapshot)
-
-Example prompt:
-
-> “Why is `test_login` failing after my last commit? Provide a minimal fix.”
-
-Example command:
-
-```bash
-ctxeng build "Why is test_login failing after my last commit? Provide a minimal fix." --git-diff --trace --fmt markdown --output ctx.md
-```
-
-### Watch mode
-
-Automatically rebuild context when files change (requires `watchdog`):
-
-```bash
-pip install "ctxeng[watch]"
-ctxeng watch "Fix the auth bug" --output context.md
-```
-
-Example output:
-
-```text
-[14:32:01] File changed: src/auth/login.py
-[14:32:01] Rebuilding context...
-[14:32:01] Done. 8 files, 12,340 tokens, ~$0.037
-[14:32:01] Written to: context.md
-```
-
-### `.ctxengignore`
-
-Add a **`.ctxengignore`** file at your project root to exclude paths from filesystem discovery (same syntax as **`.gitignore`**). It is applied automatically when you run `ctxeng build`, `ctxeng info`, or `ContextEngine` / `ContextBuilder` without explicit `--files` / `include_files`.
-
-Example `.ctxengignore`:
+`ctxeng` respects root and nested `.gitignore` and `.ctxengignore` files. Add `.ctxengignore` for paths that should be excluded from context generation:
 
 ```gitignore
-# Dependencies
-node_modules/
-venv/
 .venv/
-
-# Build artifacts
+node_modules/
 dist/
 build/
-*.egg-info/
-
-# Migrations
-migrations/**
-**/migrations/**
-
-# Lock files
-*.lock
-poetry.lock
-package-lock.json
+**/generated/
 ```
 
-Supported patterns include `*`, `?`, `**`, directory slashes, and negation with `!` (full gitwildmatch semantics via pathspec). If `.ctxengignore` is missing, nothing is excluded beyond ctxeng’s built-in skips.
+Patterns use Git-style matching, including `*`, `?`, `**`, and `!` negation. Use `--no-gitignore` to ignore `.gitignore` rules. `ctx why` can help explain why files were excluded.
 
-```python
-from pathlib import Path
-from ctxeng import parse_ctxengignore
+### Budget and output format
 
-patterns = parse_ctxengignore(Path("."))
-# → list of pattern strings, or [] if no file
-```
-
-### Secrets & PII Redaction
-
-ctxeng automatically redacts common secrets and PII from file contents before sending to any LLM:
-
-- API keys and tokens
-- Passwords and credentials
-- Email addresses
-- Private keys
-
-Redaction happens before token counting, tracing, and output — your secrets never leave your machine.
-
-To disable:
+The default model is `claude-sonnet-4`; its model setting selects a default token budget. Set another model with `-m MODEL`, or supply an explicit total with `--budget N`. A system prompt passed with `--system` is included in budget accounting.
 
 ```bash
-ctxeng build "Your query" --no-redact
+ctx f "Explain the payment flow" -m gpt-4o -f markdown -o payment-context.md
+ctx f "Review the API changes" --budget 50000 --fmt xml -o context.xml
 ```
 
-### RAG (Intelligent Chunk Retrieval)
+Available formats are `markdown`, `xml`, and `plain`. Token counts are estimates unless the optional tokenizer is available for the selected model. Input cost summaries are estimates for models with known pricing metadata.
 
-For large repositories, `--rag` switches from whole-file inclusion to **chunk-level retrieval**. ctxeng splits top-ranked files into overlapping chunks, then selects the most relevant chunks for your query:
+## Common workflows
 
-- Uses **embeddings** when `sentence-transformers` is installed
-- Falls back to **lexical retrieval** when embeddings aren’t available
-- Chunks Python files by **function/class** boundaries when possible
+### Focus context on selected paths
 
 ```bash
-ctxeng build "Explain the login flow" --rag
+ctx f "Update payment retry handling" --only "src/payment/**" "tests/payment/**"
+ctx f "Review authentication" --exclude "**/generated/**" --deny secrets config/local
 ```
 
-### AST Skeleton (Python)
+`--only` and `--exclude` accept glob patterns. `--allow` and `--deny` restrict included path prefixes. Use `--files path/to/a.py path/to/test_a.py` to provide an explicit file list.
 
-`--skeleton` replaces Python file bodies with an AST-derived outline (imports, classes, methods, function signatures). This is useful when you want a high-level overview within a tight token budget:
+### Use chunk retrieval for large repositories
 
 ```bash
-ctxeng build "Give me a high-level architecture overview" --skeleton
+ctx f "Find where API keys are validated" --rag --rag-max-chunks 12 -o api-key-context.md
 ```
 
-### Few-shot Examples
+RAG retrieves relevant chunks from candidate files rather than including entire files. Configure chunk size, overlap, surrounding context, and the optional embedding model with the `--rag-*` options. Without embeddings, lexical retrieval is available.
 
-You can inject a small “style guide” / best-practice library into the context with `--fewshot`. Put markdown/text files under `.ctxeng/examples/` and enable:
+### Get a structural outline of Python files
 
 ```bash
-ctxeng build "Refactor this module" --fewshot
+ctx f "Explain the main service architecture" --skeleton
 ```
 
-### CI subcommand
+Skeleton mode emits Python structure such as imports, classes, and definitions instead of full function bodies.
 
-Use `ctxeng ci` for pipeline-friendly context generation. It always writes to a file and is designed for non-interactive runs:
+### Add examples, traces, and snapshots
 
 ```bash
-ctxeng ci "Generate release notes" --output context.md --fmt markdown --trace
+ctx f "Add validation to account creation" --fewshot --trace --snapshot -o context.md
 ```
 
-### Import graph (Python)
+Few-shot examples are read from `.ctxeng/examples` by default. Traces are written beneath `.ctxeng/traces/`; snapshots are saved under `.ctxeng/snapshots/`. These local files can contain portions of repository context—review them before sharing or committing.
 
-After files are scored, **ctxeng** parses static ``import`` / ``from … import`` statements in each discovered ``.py`` file, resolves **relative imports** from the file’s location, and can **pull in imported modules** from the same collection set before the token budget is applied.
-
-- **Default:** one hop (`import_graph_depth=1`), relevance for added files = parent score × **0.7**
-- **Edges only** to files already in the current discovery set (filesystem / git / explicit list)
-- Stdlib and third-party imports are ignored (no file under your root → no edge)
-
-```python
-from ctxeng import ContextEngine, ContextBuilder
-
-# Engine: on by default; adjust depth or turn off
-engine = ContextEngine(
-    root=".",
-    use_import_graph=True,
-    import_graph_depth=2,
-)
-
-ctx = (
-    ContextBuilder(".")
-    .for_model("claude-sonnet-4")
-    .use_import_graph(depth=2)   # follow two hops of local imports
-    # .no_import_graph()         # disable expansion
-    .build("Fix the checkout bug in orders")
-)
-```
-
-CLI (import expansion is **on** by default):
+### Watch files or run in CI
 
 ```bash
-ctxeng build "Refactor auth" --no-import-graph
-ctxeng build "Refactor auth" --import-graph-depth 2
+pip install "ctxeng[watch]"
+ctxeng watch "Fix the login flow" -o context.md
+
+ctxeng ci "Review changed files" --git-diff --output context.md --fmt markdown
 ```
 
-Lower-level API:
+`watch` rebuilds context as files change. `ci` is non-interactive and requires an output path. Run `ctxeng watch --help` or `ctxeng ci --help` for all options.
 
-```python
-from pathlib import Path
-from ctxeng import build_import_graph, expand_with_imports
-from ctxeng.models import ContextFile
+## Python library
 
-paths = [Path("src/app.py"), Path("src/lib.py")]
-graph = build_import_graph(Path("."), paths)
-# graph[path] → list of imported paths (within `paths`)
-
-expanded = expand_with_imports(
-    [ContextFile(path=paths[0], content="...", relevance_score=0.9, language="python")],
-    graph,
-    Path("."),
-    max_depth=1,
-    score_decay=0.7,
-)
-```
-
-### Cost estimates
-
-`ContextEngine` fills ``ctx.cost_estimate`` with a **rough USD** figure for **input tokens** only, using built-in per‑1K rates for common models (see ``ctxeng.costs.COST_PER_1K_INPUT_TOKENS``). Unknown model names yield ``None``. Rates are indicative—verify with your provider before budgeting.
-
-``Context.summary()`` includes a line when a cost is known:
-
-```text
-Context summary (12,340 tokens / 197,440 budget):
-  Included : 8 files
-  Skipped  : 23 files (over budget)
-  Est. cost: ~$0.037 (claude-sonnet-4)
-```
-
-```python
-from ctxeng import estimate_cost, ContextEngine
-
-engine = ContextEngine(root=".", model="gpt-4o")
-ctx = engine.build("Explain this module")
-print(ctx.cost_estimate)   # float | None
-print(ctx.summary())       # includes Est. cost when known
-```
-
-CLI: cost line is **on** by default; use ``--no-show-cost`` to omit it from stderr.
-
----
-
-## How It Works
-
-<p align="center">
-  <img src="assets/ctxeng_flowchart.svg" alt="ctxeng flow: your codebase → score files (query, git, AST, imports) → fit token budget → LLM-ready context" width="680" style="max-width: 100%; height: auto;">
-</p>
-
-### Scoring signals
-
-Each file gets a relevance score from 0 → 1, combining:
-
-| Signal | What it measures |
-|--------|-----------------|
-| **Keyword overlap** | How many query terms appear in the file content |
-| **AST symbols** | Class/function/import names that match the query (Python) |
-| **Path relevance** | Filename and directory names matching query tokens |
-| **Git recency** | Files touched in recent commits score higher |
-| **Import expansion** | After scoring, locally imported Python modules can be added with a decayed score |
-| **Semantic similarity** | Optional embedding similarity between query and file content |
-
-### Token budget optimization
-
-Files are ranked by score and filled greedily into the token budget. Files that don't fit are **smart-truncated** (head + tail, never middle) rather than dropped entirely — the top of a file has imports and class defs; the tail has recent changes. Both are high-signal.
-
----
-
-## Examples
-
-### Debug a failing test
-
-```python
-from ctxeng import ContextBuilder
-from ctxeng.integrations import ask_claude
-
-ctx = (
-    ContextBuilder(".")
-    .for_model("claude-sonnet-4")
-    .include_files("tests/test_payment.py", "src/payment/service.py")
-    .with_system("You are a Python debugging expert.")
-    .build("test_charge_user is failing with a KeyError on 'amount'")
-)
-response = ask_claude(ctx)
-```
-
-### Code review on a PR
-
-```python
-# Only include what changed in this branch vs main
-ctx = (
-    ContextBuilder(".")
-    .for_model("gpt-4o")
-    .from_git_diff(base="main")
-    .with_system("Do a thorough code review. Flag security issues first.")
-    .build("Review this pull request")
-)
-```
-
-### Explain an unfamiliar codebase
+### ContextEngine
 
 ```python
 from ctxeng import ContextEngine
 
 engine = ContextEngine(
-    root="/path/to/project",
-    model="gemini-1.5-pro",  # 1M token window → include everything
+    root=".",
+    model="gpt-4o",
+    use_import_graph=True,
+    respect_gitignore=True,
 )
-ctx = engine.build("Give me a high-level architecture overview")
-print(ctx.to_string())
+context = engine.build(
+    "Fix expired login session refresh",
+    fmt="markdown",
+)
+
+print(context.summary())
+print(context.to_string("markdown"))
 ```
 
-### Targeted refactor
+`ContextEngine.build()` accepts a query and can also take explicit files, a Git diff base, a system prompt, an output format, and an explain flag. See [the architecture guide](docs/ARCHITECTURE.md) for the full API.
+
+### Fluent builder
 
 ```python
-ctx = (
-    ContextBuilder(".")
-    .for_model("claude-sonnet-4")
-    .only("src/database/**/*.py")
-    .exclude("**/*_test.py")
-    .build("Convert all raw SQL queries to use SQLAlchemy ORM")
-)
-```
+from ctxeng import ContextBuilder
 
----
-
-## API Reference
-
-### `ContextEngine`
-
-```python
-ContextEngine(
-    root=".",               # Project root
-    model="claude-sonnet-4",# Sets token budget automatically
-    budget=None,            # Or explicit TokenBudget(total=50_000)
-    max_file_size_kb=500,   # Skip files larger than this
-    include_patterns=None,  # ["**/*.py"] — only these files
-    exclude_patterns=None,  # ["tests/**"] — skip these
-    use_git=True,           # Use git recency signal
-    use_import_graph=True,  # Add local Python imports of scored files
-    import_graph_depth=1,    # Hops along the import graph
-)
-```
-
-```python
-engine.build(
-    query="",               # What you want the LLM to do
-    files=None,             # Explicit list of paths (skips auto-discovery)
-    git_diff=False,         # Only changed files
-    git_base="HEAD",        # Diff base ref
-    system_prompt="",       # System prompt (counts against budget)
-    fmt="xml",              # "xml" | "markdown" | "plain"
-)
-# → Context
-```
-
-### `ContextBuilder` (fluent API)
-
-```python
-ContextBuilder(root=".")
+context = (
+    ContextBuilder(root=".")
     .for_model("gpt-4o")
-    .with_budget(total=50_000, reserved_output=4096)
-    .only("**/*.py", "**/*.yaml")
-    .exclude("tests/**", "migrations/**")
-    .include_files("src/specific.py")
+    .with_budget(total=50_000, reserved_output=4_096)
+    .only("src/**/*.py", "tests/**/*.py")
+    .exclude("**/generated/**")
     .from_git_diff(base="main")
-    .with_system("You are an expert Python engineer.")
-    .max_file_size(200)     # KB
-    .no_git()
-    .use_import_graph(depth=2)  # optional; omit for default depth 1
-    .build("query")
-# → Context
+    .with_system("Review for correctness and missing tests.")
+    .use_import_graph(depth=1)
+    .build("Review the login session changes", fmt="markdown")
+)
+
+print(context.summary())
 ```
 
-### `Context`
+`ContextBuilder` also supports explicit files, allow/deny filters, semantic scoring, RAG, skeleton mode, redaction controls, few-shot examples, guidance, tracing, and scoring configuration.
 
-```python
-ctx.to_string(fmt="xml")    # → str ready to paste into an LLM
-ctx.summary(show_cost=True) # → summary; optional show_cost=False hides Est. cost
-ctx.cost_estimate           # → float | None (rough input USD for known models)
-ctx.files                   # → list[ContextFile], sorted by relevance
-ctx.skipped_files           # → files that didn't fit the budget
-ctx.total_tokens            # → estimated token usage
-ctx.budget.available        # → remaining token budget
-```
+### Context objects
 
-### `TokenBudget`
+The returned `Context` provides:
 
-```python
-TokenBudget.for_model("claude-sonnet-4")  # auto-detect limit
-TokenBudget(total=50_000, reserved_output=2048, reserved_system=512)
-```
+- `context.files` — selected `ContextFile` objects, ranked by relevance.
+- `context.skipped_files` — candidates that were not included.
+- `context.total_tokens` and `context.budget` — token estimate and budget.
+- `context.summary()` — readable inclusion and cost summary.
+- `context.to_string("markdown")` — a serialized context bundle.
 
-Supported models (auto-detected): `claude-opus-4`, `claude-sonnet-4`, `claude-haiku-4`, `gpt-4o`, `gpt-4-turbo`, `gpt-4`, `gpt-3.5-turbo`, `gemini-1.5-pro`, `gemini-1.5-flash`, `llama-3`.
+`TokenBudget.for_model("gpt-4o")` creates a model-based budget. `TokenBudget(total=50_000, reserved_output=4_096)` sets an explicit one.
 
----
+## CLI reference
 
-## CLI Reference
+The primary commands are:
 
-```
-ctxeng [--root PATH] <command> [options]
+| Command | Purpose |
+| --- | --- |
+| `ctx f QUERY` | Build context for a task. Alias for `build`. |
+| `ctx r [QUERY]` | Build context from Git changes. Alias for `review`. |
+| `ctx why QUERY` | Explain ranking and selection decisions. |
+| `ctx p QUERY` | Profile build stages. |
+| `ctx info` | Show repository information and file statistics. |
+| `ctx watch QUERY` | Rebuild context when files change. Requires the `watch` extra. |
+| `ctxeng ci QUERY` | Write context for a pipeline. Requires `--output`. |
 
-Commands:
-  build   Build context for a query
-  info    Show project info and file stats
+Useful build options:
 
-build options:
-  --model, -m     Target model (default: claude-sonnet-4)
-  --fmt, -f       Output format: xml | markdown | plain (default: xml)
-  --output, -o    Write to file instead of stdout
-  --only          Glob patterns to include
-  --exclude       Glob patterns to exclude
-  --files         Explicit file list
-  --git-diff      Only include git-changed files
-  --git-base      Git base ref (default: HEAD)
-  --system        System prompt text
-  --budget        Override total token budget
-  --no-git        Disable git recency scoring
-  --max-size      Max file size in KB (default: 500)
-  --import-graph / --no-import-graph
-                  Expand with local Python import graph (default: on)
-  --import-graph-depth N
-                  Import hops when import graph is on (default: 1)
-  --show-cost / --no-show-cost
-                  Include estimated input cost in stderr summary (default: on)
-  --semantic       Enable semantic similarity scoring (requires sentence-transformers)
-  --semantic-model Semantic model name (default: all-mpnet-base-v2)
-  --gitignore / --no-gitignore
-                  Respect .gitignore in addition to .ctxengignore (default: on)
-  --allow          Allowlist path prefixes; only these paths may be included
-  --deny           Denylist path prefixes; these paths will never be included
-  --trace          Write a JSONL trace under .ctxeng/traces/
-  --trace-dir      Override trace output directory
-  --trace-id       Provide a custom trace id
-  --rag            Enable chunk-level retrieval (RAG)
-  --rag-max-chunks Max chunks to retrieve (default: 20)
-  --rag-chunk-max-lines
-                  Chunk size in lines (default: 120)
-  --rag-chunk-overlap
-                  Chunk overlap in lines (default: 20)
-  --rag-embedding-model
-                  Sentence-transformers model name for embeddings
-  --skeleton       Use AST skeletons for Python files
-  --fewshot        Inject few-shot examples from .ctxeng/examples
-  --fewshot-dir    Few-shot examples directory (default: .ctxeng/examples)
-  --fewshot-max-files
-                  Max few-shot files (default: 5)
-  --snapshot       Save a versioned context snapshot under .ctxeng/snapshots/
-  --snapshot-id    Optional snapshot id
+| Option | Purpose |
+| --- | --- |
+| `-m, --model MODEL` | Select a model and its default context budget. |
+| `-f, --fmt FORMAT` | Choose `markdown`, `xml`, or `plain`. |
+| `-o, --output PATH` | Write the bundle to a file. |
+| `--budget N` | Override the total token budget. |
+| `--only PATTERN...`, `--exclude PATTERN...` | Include or exclude glob patterns. |
+| `--files PATH...` | Use explicit files. |
+| `--git-diff`, `--git-base REF` | Build from Git changes, with an optional base ref. |
+| `--allow PATH...`, `--deny PATH...` | Restrict or reject path prefixes. |
+| `--max-size KB` | Skip files larger than the size limit. |
+| `--no-git`, `--no-import-graph` | Disable optional ranking/enrichment signals. |
+| `--guidance`, `--no-guidance` | Include or omit relevant repository guidance. |
+| `--redact`, `--no-redact` | Enable or disable pattern-based redaction. Redaction is on by default. |
+| `--semantic` | Enable semantic scoring; requires `ctxeng[semantic]`. |
+| `--rag` | Use chunk retrieval rather than whole-file context. |
+| `--skeleton` | Use Python AST outlines. |
+| `--fewshot` | Add examples from `.ctxeng/examples`. |
+| `--trace`, `--snapshot` | Save local diagnostics or a versioned context snapshot. |
 
-watch options:
-  --interval S    Polling interval in seconds (default: 1.0)
-  --semantic       Enable semantic similarity scoring (requires sentence-transformers)
-  --semantic-model Semantic model name (default: all-mpnet-base-v2)
-  --gitignore / --no-gitignore
-                  Respect .gitignore in addition to .ctxengignore (default: on)
-  --allow          Allowlist path prefixes; only these paths may be included
-  --deny           Denylist path prefixes; these paths will never be included
-  --trace          Write a JSONL trace under .ctxeng/traces/
-  --trace-dir      Override trace output directory
-  --trace-id       Provide a custom trace id
-  --rag            Enable chunk-level retrieval (RAG)
-  --rag-max-chunks Max chunks to retrieve (default: 20)
-  --rag-chunk-max-lines
-                  Chunk size in lines (default: 120)
-  --rag-chunk-overlap
-                  Chunk overlap in lines (default: 20)
-  --rag-embedding-model
-                  Sentence-transformers model name for embeddings
-  --skeleton       Use AST skeletons for Python files
-  --fewshot        Inject few-shot examples from .ctxeng/examples
-  --fewshot-dir    Few-shot examples directory (default: .ctxeng/examples)
-  --fewshot-max-files
-                  Max few-shot files (default: 5)
-```
+The CLI also supports detailed RAG chunk controls, trace paths and IDs, scoring configuration, and cost-summary controls. Use `ctx f --help` for exact defaults and the complete list.
 
----
+## Proof and benchmark
 
-## Security (redaction)
-
-By default, ctxeng **redacts common secrets and PII** from file contents before they are counted for tokens, traced, or printed.
-
-## Tracing
-
-Enable local tracing with:
+Run the selection benchmark from a source checkout:
 
 ```bash
-ctxeng build "Fix auth" --trace
+python benchmarks/run.py
+python benchmarks/run.py --json
 ```
 
-This writes JSONL events to `<root>/.ctxeng/traces/` and also includes `trace_id` and `trace_path` in the context metadata.
+The current baseline uses three small, synthetic, hand-labeled tasks:
 
-## Snapshots
+| Metric | Result | Meaning in these fixtures |
+| --- | ---: | --- |
+| Precision@5 | 0.533 | About 2.7 of the first 5 files are labeled relevant on average. |
+| Recall@5 | 1.000 | All labeled relevant files appeared in the first 5. |
+| Mean reciprocal rank | 1.000 | A relevant file ranked first in each scenario. |
 
-Save a reproducible output bundle:
+The runner makes no model or network calls. These results are a repeatable regression check for the fixtures, not a prediction for arbitrary repositories; they do not measure whether an LLM answer improves. See [the benchmark setup and limitations](docs/PROOF.md).
 
-```bash
-ctxeng build "Review changes" --git-diff --snapshot --output context.xml
-```
+From a checkout, `python examples/demo.py` runs the real CLI on a temporary repository and removes the sample fixture when it exits.
 
-Snapshots are saved under `<root>/.ctxeng/snapshots/<id>/` with `context.txt` and `manifest.json`.
+## Security and privacy
 
-## CI
+- Repository scanning, ranking, redaction, and output generation happen locally by default.
+- `ctxeng` does not call an LLM unless you explicitly use an optional integration.
+- Secret and personal-information redaction is pattern-based. Review generated context, traces, snapshots, and output files before sharing them.
+- Ignore rules, explicit path filters, and file-size limits help narrow the input, but do not replace review.
+- Embedding packages may access model files when needed; use the core package if you want to avoid semantic model dependencies.
 
-Use `ctxeng ci` in pipelines:
+## Documentation
 
-```bash
-ctxeng ci "Generate docs" --output artifact_context.md --fmt markdown --trace --snapshot
-```
+- [Proof, daily workflow, and benchmark details](docs/PROOF.md)
+- [Architecture and Python API](docs/ARCHITECTURE.md)
+- [Performance and profiling](docs/PERFORMANCE.md)
+- [Frequently asked questions](docs/FAQ.md)
+- [Benchmark fixtures and runner](benchmarks/README.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 
-## Supported Models
-
-| Model | Context window | Auto-detected |
-|-------|---------------|---------------|
-| claude-opus-4, claude-sonnet-4, claude-haiku-4 | 200K | ✓ |
-| gpt-4o, gpt-4-turbo | 128K | ✓ |
-| gpt-4 | 8K | ✓ |
-| gpt-3.5-turbo | 16K | ✓ |
-| gemini-1.5-pro, gemini-1.5-flash | 1M | ✓ |
-| llama-3 | 32K | ✓ |
-| any other | 32K (safe default) | — |
-
----
-
-## Why not just paste files manually?
-
-You could. But you'll hit these problems immediately:
-
-- **Token limit errors** — too many files, context overflows
-- **Irrelevant noise** — wrong files dilute signal, hurt output quality
-- **Stale context** — you forget to update when code changes
-- **Manual effort** — figuring out which files matter takes time
-
-`ctxeng` solves all four. The right files, in the right order, trimmed to fit, every time.
-
----
-
-## Roadmap
-
-- [x] Semantic similarity scoring ✅
-- [x] `ctxeng watch` — auto-rebuild on file changes ✅
-- [x] VSCode extension ✅
-- [x] Streaming context into LLM APIs ✅
-- [x] Cost estimates (input-token USD hint in summary) ✅
-- [x] Import graph analysis (local Python static imports) ✅
-- [x] `.ctxengignore` file support ✅
-- [x] `.gitignore` support (respected by default) ✅
-- [x] Secrets/PII redaction before output ✅
-- [x] Local JSONL tracing (what was included and why) ✅
-- [x] Chunk-level RAG (lexical fallback, embeddings optional) ✅
-- [x] Python AST skeleton mode ✅
-- [x] Context snapshots + CI subcommand ✅
-- [x] Few-shot examples injection ✅
-
----
-
-## Contributing
-
-PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Test coverage
-
-We track coverage with `pytest-cov` in CI and upload `coverage.xml` to Codecov.
-
-- **Goal**: keep coverage **above 80%**
-- **Local run**:
+## Development
 
 ```bash
-pip install -e ".[dev]"
-pytest --cov=ctxeng --cov-report=term-missing --cov-report=xml
-```
-
-```bash
-git clone https://github.com/sayeem3051/python-context-engineer
+git clone https://github.com/sayeem3051/python-context-engineer.git
 cd python-context-engineer
+python -m venv .venv
+```
+
+Activate the virtual environment, then install the package and development tools:
+
+```bash
 pip install -e ".[dev]"
 pytest
 ```
 
----
+For changes to selection behavior, add a small reproducible fixture or benchmark scenario where practical. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT. Use freely, modify as needed, contribute back if you can.
-
----
-
-<p align="center">
-  If <code>ctxeng</code> saved you time, please ⭐ the repo — it helps others find it.
-</p>
+`ctxeng` is released under the [MIT License](LICENSE).

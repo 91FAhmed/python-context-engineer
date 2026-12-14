@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 
 from ctxeng.models import ContextFile, TokenBudget
 
 
-def count_tokens(text: str, model: str = "") -> int:
+def count_tokens(
+    text: str, model: str = "", *, timings_ms: dict[str, float] | None = None
+) -> int:
     """
     Estimate token count for a string.
 
     Uses tiktoken when available (accurate), falls back to a fast
     word-based heuristic (~4 chars/token) that's within ~10% for code.
     """
+    started = time.perf_counter()
     try:
         import tiktoken
         try:
@@ -22,9 +26,15 @@ def count_tokens(text: str, model: str = "") -> int:
         except KeyError:
             enc = tiktoken.get_encoding("cl100k_base")
         return len(enc.encode(text))
-    except ImportError:
-        # Fast heuristic: split on whitespace + punctuation boundaries
+    except Exception:
+        # tiktoken may be installed while its encoding data is not cached; keep
+        # offline builds usable and fall back when model data cannot be loaded.
         return max(1, len(re.findall(r'\S+', text)) * 4 // 3)
+    finally:
+        if timings_ms is not None:
+            timings_ms["token_counting"] = timings_ms.get("token_counting", 0.0) + (
+                time.perf_counter() - started
+            ) * 1000
 
 
 def detect_language(path: Path) -> str:
@@ -58,6 +68,7 @@ def optimize_budget(
     query_tokens: int = 0,
     system_tokens: int = 0,
     model: str = "",
+    timings_ms: dict[str, float] | None = None,
 ) -> tuple[list[ContextFile], list[ContextFile]]:
     """
     Fit as many files as possible within the token budget.
@@ -80,7 +91,7 @@ def optimize_budget(
 
     remaining = available
     for f in ranked:
-        tokens = count_tokens(f.content, model)
+        tokens = count_tokens(f.content, model, timings_ms=timings_ms)
         f.token_count = tokens
 
         if tokens <= remaining:
@@ -88,7 +99,7 @@ def optimize_budget(
             included.append(f)
         elif remaining > 200:
             # Try smart truncation: keep head + tail
-            f = _smart_truncate(f, remaining, model)
+            f = _smart_truncate(f, remaining, model, timings_ms)
             included.append(f)
             remaining = 0
         else:
@@ -97,7 +108,10 @@ def optimize_budget(
     return included, skipped
 
 
-def _smart_truncate(f: ContextFile, max_tokens: int, model: str) -> ContextFile:
+def _smart_truncate(
+    f: ContextFile, max_tokens: int, model: str,
+    timings_ms: dict[str, float] | None = None,
+) -> ContextFile:
     """
     Truncate a file to fit within max_tokens, keeping the most valuable parts.
 
@@ -113,12 +127,12 @@ def _smart_truncate(f: ContextFile, max_tokens: int, model: str) -> ContextFile:
     tail = "\n".join(tail_lines)
     separator = "\n\n# ... [ctxeng: truncated for token budget] ...\n\n"
 
-    head_tokens = count_tokens(head, model)
-    sep_tokens = count_tokens(separator, model)
+    head_tokens = count_tokens(head, model, timings_ms=timings_ms)
+    sep_tokens = count_tokens(separator, model, timings_ms=timings_ms)
     tail_budget = max_tokens - head_tokens - sep_tokens
 
     # Trim tail from the top if needed (ensure progress even for short tails)
-    while tail and count_tokens(tail, model) > tail_budget:
+    while tail and count_tokens(tail, model, timings_ms=timings_ms) > tail_budget:
         if len(tail_lines) <= 1:
             tail_lines = []
             tail = ""
@@ -131,6 +145,6 @@ def _smart_truncate(f: ContextFile, max_tokens: int, model: str) -> ContextFile:
     import copy
     result = copy.copy(f)
     result.content = truncated_content
-    result.token_count = count_tokens(truncated_content, model)
+    result.token_count = count_tokens(truncated_content, model, timings_ms=timings_ms)
     result.is_truncated = True
     return result

@@ -13,7 +13,7 @@ flowchart TD
 
 - **Deterministic & explainable**: scoring signals are explicit; optional tracing records “what was included and why”.
 - **Portable**: output is not tied to any editor or model vendor (works with chat UIs, APIs, CI).
-- **Budget-safe**: context is constructed to fit a specific model window (or explicit `--budget`).
+- **Budget-aware**: the rendered bundle is counted and trimmed against a model window (or explicit `--budget`); the default tokenizer is an estimate unless `tiktoken` is installed.
 - **Safety by default**: redaction runs before token counting, tracing, and rendering.
 
 ## Components (where the logic lives)
@@ -23,7 +23,7 @@ flowchart TD
   - `collect_git_changed()`: yields changed files (`--git-diff`)
   - `collect_explicit()`: yields exact paths (`--files` / `include_files()`)
 - **Ignore rules**: `ctxeng/ignore.py`
-  - merges `.gitignore` + `.ctxengignore` into a single matcher (gitwildmatch via `pathspec`)
+  - applies root and nested `.gitignore` + `.ctxengignore` files in directory scope (gitwildmatch via `pathspec`)
 - **Scoring / ranking**: `ctxeng/scorer.py`
   - combines signals into a score in \([0, 1]\)
   - supports optional semantic scoring + multi-language AST symbol overlap

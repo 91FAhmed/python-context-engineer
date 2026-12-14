@@ -61,6 +61,7 @@ class ContextBuilder:
         self._fewshot = False
         self._fewshot_dir: str | Path = ".ctxeng/examples"
         self._fewshot_max_files = 5
+        self._include_guidance = True
         self._scoring_config: str | Path | None = None
 
     def for_model(self, model: str) -> ContextBuilder:
@@ -195,7 +196,12 @@ class ContextBuilder:
         self._scoring_config = path
         return self
 
-    def build(self, query: str = "") -> Context:
+    def include_guidance(self, enabled: bool = True) -> ContextBuilder:
+        """Include relevant AGENTS.md, CLAUDE.md, and contribution guidance files."""
+        self._include_guidance = enabled
+        return self
+
+    def build(self, query: str = "", *, fmt: str = "xml", explain: bool = False) -> Context:
         """
         Build and return the optimized Context.
 
@@ -212,6 +218,8 @@ class ContextBuilder:
             git_diff=self._use_git_diff,
             git_base=self._git_base,
             system_prompt=self._system,
+            fmt=fmt,
+            explain=explain,
         )
 
     def _build_engine(self) -> ContextEngine:
@@ -246,4 +254,5 @@ class ContextBuilder:
             fewshot_dir=self._fewshot_dir,
             fewshot_max_files=self._fewshot_max_files,
             scoring_config=self._scoring_config,
+            include_guidance=self._include_guidance,
         )

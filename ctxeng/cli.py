@@ -14,6 +14,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+import re
+
+from ctxeng import __version__
 
 
 def _cmd_ci(args: argparse.Namespace) -> None:
@@ -28,6 +31,7 @@ def _cmd_ci(args: argparse.Namespace) -> None:
         ContextBuilder(root=args.root)
         .for_model(args.model)
         .max_file_size(args.max_size)
+        .include_guidance(args.guidance)
     )
     if args.allow:
         builder = builder.allow(*args.allow)
@@ -61,7 +65,7 @@ def _cmd_ci(args: argparse.Namespace) -> None:
 
     query = " ".join(args.query) if args.query else ""
     try:
-        ctx = builder.build(query)
+        ctx = builder.build(query, fmt=args.fmt)
     except Exception as e:
         if args.debug:
             raise
@@ -80,10 +84,19 @@ def cmd_build(args: argparse.Namespace) -> None:
     from ctxeng import ContextBuilder
     from ctxeng.snapshots import write_snapshot
 
+    query = " ".join(args.query) if args.query else ""
+    if args.command in {"review", "r"}:
+        args.git_diff = True
+        if not query:
+            query = "Review the current changes for bugs, regressions, and missing tests."
+    if args.command in {"explain", "why"} and not query:
+        raise SystemExit("Give ctx why a task, for example: ctx why 'trace login flow'")
+
     builder = (
         ContextBuilder(root=args.root)
         .for_model(args.model)
         .max_file_size(args.max_size)
+        .include_guidance(args.guidance)
     )
 
     if args.only:
@@ -132,20 +145,106 @@ def cmd_build(args: argparse.Namespace) -> None:
     if args.budget:
         builder = builder.with_budget(args.budget)
 
-    query = " ".join(args.query) if args.query else ""
-
     print(f"Building context for: {query!r}", file=sys.stderr)
     print(f"Root: {Path(args.root).resolve()}", file=sys.stderr)
     print(f"Model: {args.model}", file=sys.stderr)
     print("", file=sys.stderr)
 
     try:
-        ctx = builder.build(query)
+        ctx = builder.build(
+            query,
+            fmt=args.fmt,
+            explain=args.command in {"explain", "why"},
+        )
     except Exception as e:
         if args.debug:
             raise
         print(f"Error: {e}", file=sys.stderr)
         raise SystemExit(1) from e
+
+    if args.command in {"review", "r"} and not ctx.files and not ctx.skipped_files:
+        raise SystemExit("No eligible changed files found. Check your Git diff and ignore rules.")
+
+    if args.command in {"review", "r"} and ctx.git_changes:
+        print("Git change states:", file=sys.stderr)
+        for path, statuses in sorted(ctx.git_changes.items()):
+            print(f"  {', '.join(statuses):<24} {path}", file=sys.stderr)
+
+    if args.command in {"profile", "p"}:
+        print(f"Profile for: {query or '(no task query)'}")
+        print(f"Selected files: {len(ctx.files)}; token estimate: {ctx.total_tokens:,}")
+        for stage, elapsed in sorted(ctx.timings_ms.items(), key=lambda item: item[1], reverse=True):
+            print(f"  {stage:<24} {elapsed:9.2f} ms")
+        return
+
+    if args.command in {"explain", "why"}:
+        lines = [ctx.summary(show_cost=args.show_cost), "", "Selected files:"]
+        if ctx.files:
+            for f in ctx.files:
+                lines.append(f"  {f.relevance_score:.2f}  ~{f.token_count:>6,} tokens  {f.path}")
+                if f.inclusion_reason:
+                    lines.append(f"    included as: {f.inclusion_reason}")
+                if f.path.as_posix() in ctx.git_changes:
+                    lines.append("    git status: " + ", ".join(ctx.git_changes[f.path.as_posix()]))
+                if f.score_reasons:
+                    factors = ", ".join(
+                        f"{name} {value:.2f}"
+                        for name, value in sorted(
+                            f.score_reasons.items(), key=lambda item: item[1], reverse=True
+                        )
+                    )
+                    lines.append(f"    score contributions: {factors}")
+                terms = [
+                    term for term in dict.fromkeys(re.findall(r"\b\w{3,}\b", query.casefold()))
+                    if term in f.content.casefold() or term in f.path.as_posix().casefold()
+                ]
+                if terms:
+                    lines.append("    matched query terms: " + ", ".join(terms))
+        else:
+            lines.append("  (none)")
+        lines.extend(["", "Skipped by token budget:"])
+        if ctx.skipped_files:
+            for f in ctx.skipped_files:
+                lines.append(f"  {f.relevance_score:.2f}  ~{f.token_count:>6,} tokens  {f.path}")
+                if f.score_reasons:
+                    factors = ", ".join(
+                        f"{name} {value:.2f}"
+                        for name, value in sorted(
+                            f.score_reasons.items(), key=lambda item: item[1], reverse=True
+                        )
+                    )
+                    lines.append(f"    score contributions: {factors}")
+        else:
+            lines.append("  (none)")
+        lines.extend(["", "Excluded before ranking:"])
+        if ctx.exclusion_reasons:
+            lines.extend(
+                f"  {path} — {reason}"
+                for path, reason in sorted(ctx.exclusion_reasons.items())
+            )
+        else:
+            lines.append("  (none recorded)")
+        if ctx.git_changes:
+            lines.extend(["", "Git change status:"])
+            lines.extend(
+                f"  {path}: {', '.join(statuses)}"
+                for path, statuses in sorted(ctx.git_changes.items())
+            )
+        explanation = "\n".join(lines)
+        if args.output:
+            Path(args.output).write_text(explanation, encoding="utf-8")
+            print(f"Explanation written to: {args.output}", file=sys.stderr)
+        else:
+            try:
+                print(explanation)
+            except UnicodeEncodeError:
+                print(explanation.encode("ascii", errors="replace").decode("ascii"))
+        if args.snapshot:
+            snap_dir = write_snapshot(
+                Path(args.root), ctx, fmt=args.fmt, snapshot_id=args.snapshot_id
+            )
+            print(f"Snapshot saved: {snap_dir}", file=sys.stderr)
+        return
 
     print(ctx.summary(show_cost=args.show_cost), file=sys.stderr)
     print("", file=sys.stderr)
@@ -288,6 +387,7 @@ def cmd_watch(args: argparse.Namespace) -> None:
         ContextBuilder(root=args.root)
         .for_model(args.model)
         .max_file_size(args.max_size)
+        .include_guidance(args.guidance)
     )
 
     if args.only:
@@ -354,20 +454,25 @@ def cmd_watch(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="ctxeng",
-        description="Build perfect LLM context from your codebase.",
+        description="Build focused, budget-aware context from your codebase.",
+        epilog='Quick start: ctx f "Fix the login bug" | ctx r | ctx why "login flow" | ctx p',
     )
     parser.add_argument("--root", default=".", help="Project root (default: cwd)")
+    parser.add_argument("--version", action="version", version=f"ctxeng {__version__}")
 
     sub = parser.add_subparsers(dest="command", required=True)
 
     # --- build ---
-    build_p = sub.add_parser("build", help="Build context for a query")
+    build_p = sub.add_parser(
+        "build", aliases=["f", "fix", "r", "review", "why", "explain", "p", "profile"],
+        help="Build context (shortcuts: f, r, why, p)",
+    )
     build_p.add_argument("query", nargs="*", help="What you want the LLM to do")
     build_p.add_argument("--model", "-m", default="claude-sonnet-4",
                          help="Target model (default: claude-sonnet-4)")
-    build_p.add_argument("--fmt", "-f", default="xml",
+    build_p.add_argument("--fmt", "-f", default="markdown",
                          choices=["xml", "markdown", "plain"],
-                         help="Output format (default: xml)")
+                         help="Output format (default: markdown)")
     build_p.add_argument("--output", "-o", help="Write output to file instead of stdout")
     build_p.add_argument(
         "--snapshot",
@@ -488,6 +593,12 @@ def main() -> None:
     build_p.add_argument("--max-size", type=int, default=500,
                          help="Max file size in KB (default: 500)")
     build_p.add_argument(
+        "--guidance",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include relevant project guidance files (default: on)",
+    )
+    build_p.add_argument(
         "--import-graph",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -543,9 +654,9 @@ def main() -> None:
     watch_p.add_argument("query", nargs="*", help="What you want the LLM to do")
     watch_p.add_argument("--model", "-m", default="claude-sonnet-4",
                          help="Target model (default: claude-sonnet-4)")
-    watch_p.add_argument("--fmt", "-f", default="xml",
+    watch_p.add_argument("--fmt", "-f", default="markdown",
                          choices=["xml", "markdown", "plain"],
-                         help="Output format (default: xml)")
+                         help="Output format (default: markdown)")
     watch_p.add_argument("--output", "-o", help="Write output to file after each rebuild")
     watch_p.add_argument("--only", nargs="+", metavar="PATTERN",
                          help='Include only matching globs, e.g. "**/*.py"')
@@ -653,6 +764,12 @@ def main() -> None:
     watch_p.add_argument("--max-size", type=int, default=500,
                          help="Max file size in KB (default: 500)")
     watch_p.add_argument(
+        "--guidance",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include relevant project guidance files (default: on)",
+    )
+    watch_p.add_argument(
         "--import-graph",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -698,12 +815,18 @@ def main() -> None:
     ci_p.add_argument("query", nargs="*", help="What you want the LLM to do")
     ci_p.add_argument("--model", "-m", default="claude-sonnet-4",
                       help="Target model (default: claude-sonnet-4)")
-    ci_p.add_argument("--fmt", "-f", default="xml",
+    ci_p.add_argument("--fmt", "-f", default="markdown",
                       choices=["xml", "markdown", "plain"],
-                      help="Output format (default: xml)")
+                      help="Output format (default: markdown)")
     ci_p.add_argument("--output", "-o", required=True, help="Write context output to this file")
     ci_p.add_argument("--budget", type=int, help="Override token budget total")
     ci_p.add_argument("--max-size", type=int, default=500, help="Max file size in KB (default: 500)")
+    ci_p.add_argument(
+        "--guidance",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include relevant project guidance files (default: on)",
+    )
     ci_p.add_argument("--git-diff", action="store_true", help="Only include git-changed files")
     ci_p.add_argument("--git-base", default="HEAD", help="Git base ref for diff (default: HEAD)")
     ci_p.add_argument("--gitignore", action=argparse.BooleanOptionalAction, default=True,

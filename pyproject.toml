@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ctxeng"
 version = "0.1.9"
-description = "Build perfect LLM context from your Python codebase — automatically."
+description = "Build focused, budget-aware LLM context from your codebase."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -82,6 +82,7 @@ dev = [
 
 [project.scripts]
 ctxeng = "ctxeng.cli:main"
+ctx = "ctxeng.cli:main"
 
 [project.urls]
 Homepage    = "https://github.com/sayeem3051/python-context-engineer"

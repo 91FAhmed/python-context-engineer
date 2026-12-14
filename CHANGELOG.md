@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Added the short `ctx` executable and `f`, `r`, and `why` command shortcuts (`fix`, `review`, and `explain` remain aliases).
+- Added score-signal contributions to `ctx why` so file ranking is easier to inspect.
+- Added a local selection benchmark with precision@K, recall@K, MRR, runtime, and token estimates.
+- Made Markdown the CLI default output format.
+- Counted serialized context overhead and few-shot examples in budget fitting.
+- Pruned generated directories during discovery and applied size limits to explicit and Git-changed files.
+- Batched Git recency lookup across the candidate set instead of launching one process per file.
+- Redacted secrets and PII in loaded few-shot examples and prevented watcher rebuild loops on generated output.
+- Made watch mode produce an initial context immediately and ignore generated trace/snapshot/cache files during scans.
+- Rejected oversized and binary-looking inputs and avoided following repository symlinks outside the project root.
+- Removed the experimental VS Code extension; the supported experience is the Python package and CLI.
+- Added scoped nested `.gitignore` and `.ctxengignore` matching.
+
+### Fixed
+
+- Honored the Git recency scoring toggle and associated scoring weights with the correct signals.
+- Escaped XML output values and protected Markdown code blocks from embedded fences.
+
 ## [0.1.6] — 2026-04-07
 
 ### Added

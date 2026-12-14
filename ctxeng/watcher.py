@@ -49,7 +49,10 @@ class ContextWatcher:
         self.query = query
         self.engine = engine
         self.root = Path(engine.root).resolve()
-        self.output_file = Path(output_file) if output_file else None
+        output_path = Path(output_file) if output_file else None
+        if output_path is not None and not output_path.is_absolute():
+            output_path = self.root / output_path
+        self.output_file = output_path.resolve() if output_path else None
         self.callback = callback
         self.fmt = fmt
         self.config = config or WatchConfig()
@@ -91,6 +94,7 @@ class ContextWatcher:
         obs.start()
 
         try:
+            self._rebuild()
             while True:
                 time.sleep(0.2)
         except KeyboardInterrupt:
@@ -101,7 +105,15 @@ class ContextWatcher:
 
     def notify_change(self, abs_path: Path) -> None:
         """Record a changed path and schedule a debounced rebuild."""
+        resolved = abs_path.resolve()
+        if self.output_file:
+            if resolved == self.output_file:
+                return
         rel = self._to_rel(abs_path)
+        if rel.is_relative_to(Path(".ctxeng/traces")) or rel.is_relative_to(Path(".ctxeng/snapshots")):
+            return
+        if rel.is_relative_to(Path(".ctxeng_cache")):
+            return
         ts = self._timestamp()
         print(f"[{ts}] File changed: {rel.as_posix()}")
         with self._lock:
@@ -121,7 +133,11 @@ class ContextWatcher:
 
         ts = self._timestamp()
         print(f"[{ts}] Rebuilding context...")
-        ctx = self.engine.build(self.query, fmt=self.fmt)
+        try:
+            ctx = self.engine.build(self.query, fmt=self.fmt)
+        except Exception as exc:
+            print(f"[{ts}] Context rebuild failed: {exc}")
+            return
 
         done_ts = self._timestamp()
         cost = f", ~${ctx.cost_estimate:.3f}" if ctx.cost_estimate is not None else ""

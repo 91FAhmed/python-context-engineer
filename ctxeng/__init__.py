@@ -1,6 +1,6 @@
 """
 ctxeng — Python Context Engineering Library
-Automatically build, compress, and inject perfect LLM context from your codebase.
+Automatically build focused, budget-aware LLM context from your codebase.
 """
 
 from ctxeng.builder import ContextBuilder

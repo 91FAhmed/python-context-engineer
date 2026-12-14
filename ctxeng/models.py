@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from html import escape
 from pathlib import Path
 
 
@@ -13,9 +14,15 @@ class TokenBudget:
     reserved_output: int = 2048
     reserved_system: int = 512
 
+    def __post_init__(self) -> None:
+        if self.total <= 0:
+            raise ValueError("Token budget total must be positive")
+        if self.reserved_output < 0 or self.reserved_system < 0:
+            raise ValueError("Reserved token counts cannot be negative")
+
     @property
     def available(self) -> int:
-        return self.total - self.reserved_output - self.reserved_system
+        return max(0, self.total - self.reserved_output - self.reserved_system)
 
     @classmethod
     def for_model(cls, model: str) -> TokenBudget:
@@ -49,6 +56,7 @@ class ContextFile:
     language: str = ""
     is_truncated: bool = False
     redaction_count: int = 0
+    score_reasons: dict[str, float] = field(default_factory=dict)
 
     def __repr__(self) -> str:
         status = " [truncated]" if self.is_truncated else ""
@@ -83,6 +91,9 @@ class Context:
     metadata: dict = field(default_factory=dict)
     cost_estimate: float | None = None
     fewshot_examples: list[str] = field(default_factory=list)
+    exclusion_reasons: dict[str, str] = field(default_factory=dict)
+    git_changes: dict[str, list[str]] = field(default_factory=dict)
+    timings_ms: dict[str, float] = field(default_factory=dict)
 
     def to_string(self, fmt: str = "xml") -> str:
         """
@@ -97,25 +108,28 @@ class Context:
         """
         if fmt == "xml":
             return self._render_xml()
-        elif fmt == "markdown":
+        if fmt == "markdown":
             return self._render_markdown()
-        return self._render_plain()
+        if fmt == "plain":
+            return self._render_plain()
+        raise ValueError(f"Unsupported context format: {fmt!r}. Choose xml, markdown, or plain.")
 
     def _render_xml(self) -> str:
         parts = []
         if self.metadata:
             meta_lines = "\n".join(
-                f"  <{k}>{v}</{k}>" for k, v in self.metadata.items()
+                f'  <item key="{escape(str(k), quote=True)}">{escape(str(v))}</item>'
+                for k, v in self.metadata.items()
             )
             parts.append(f"<context_metadata>\n{meta_lines}\n</context_metadata>")
 
         if self.query:
-            parts.append(f"<task>\n{self.query}\n</task>")
+            parts.append(f"<task>\n{escape(self.query)}\n</task>")
 
         if self.fewshot_examples:
             items = []
             for i, ex in enumerate(self.fewshot_examples, start=1):
-                items.append(f"<example index=\"{i}\">\n{ex}\n</example>")
+                items.append(f"<example index=\"{i}\">\n{escape(ex)}\n</example>")
             parts.append("<fewshot_examples>\n" + "\n\n".join(items) + "\n</fewshot_examples>")
 
         # Index section improves navigation for large contexts.
@@ -128,7 +142,7 @@ class Context:
                 if getattr(f, "redaction_count", 0):
                     flags.append(f"redactions={getattr(f, 'redaction_count', 0)}")
                 index_lines.append(
-                    f'  <item path="{f.path}" relevance="{f.relevance_score:.2f}" tokens="{f.token_count}"'
+                    f'  <item path="{escape(str(f.path), quote=True)}" relevance="{f.relevance_score:.2f}" tokens="{f.token_count}"'
                     + (f' flags="{",".join(flags)}"' if flags else "")
                     + " />"
                 )
@@ -138,8 +152,8 @@ class Context:
             lang = f.language or ""
             truncated = ' truncated="true"' if f.is_truncated else ""
             parts.append(
-                f'<file path="{f.path}" relevance="{f.relevance_score:.2f}"{truncated}>\n'
-                f"```{lang}\n{f.content}\n```\n</file>"
+                f'<file path="{escape(str(f.path), quote=True)}" relevance="{f.relevance_score:.2f}"{truncated}>\n'
+                f"```{lang}\n{escape(f.content)}\n```\n</file>"
             )
         return "\n\n".join(parts)
 
@@ -166,20 +180,36 @@ class Context:
                 if getattr(f, "redaction_count", 0):
                     flags.append(f"redactions={getattr(f, 'redaction_count', 0)}")
                 flag_str = f" ({', '.join(flags)})" if flags else ""
-                idx.append(f"- `{f.path}` — score {f.relevance_score:.2f}, ~{f.token_count} tokens{flag_str}")
+                path_fence = "`"
+                while path_fence in str(f.path):
+                    path_fence += "`"
+                idx.append(
+                    f"- {path_fence}{f.path}{path_fence} — score "
+                    f"{f.relevance_score:.2f}, ~{f.token_count} tokens{flag_str}"
+                )
             parts.append("## Included files\n" + "\n".join(idx))
         for f in self.files:
             lang = f.language or ""
             note = " *(truncated)*" if f.is_truncated else ""
+            fence = "```"
+            while fence in f.content:
+                fence += "`"
+            path_fence = "`"
+            while path_fence in str(f.path):
+                path_fence += "`"
             parts.append(
-                f"### `{f.path}`{note}\n```{lang}\n{f.content}\n```"
+                f"### {path_fence}{f.path}{path_fence}{note}\n{fence}{lang}\n{f.content}\n{fence}"
             )
         return "\n\n".join(parts)
 
     def _render_plain(self) -> str:
         parts = []
+        if self.metadata:
+            parts.append("METADATA:\n" + "\n".join(f"{k}: {v}" for k, v in self.metadata.items()))
         if self.query:
             parts.append(f"TASK:\n{self.query}")
+        for i, example in enumerate(self.fewshot_examples, start=1):
+            parts.append(f"EXAMPLE {i}:\n{example}")
         for f in self.files:
             parts.append(f"FILE: {f.path}\n{f.content}")
         return "\n\n---\n\n".join(parts)

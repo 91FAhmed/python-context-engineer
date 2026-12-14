@@ -23,6 +23,8 @@ def score_file(
     *,
     semantic_score: float | None = None,
     weights: ScoringWeights | None = None,
+    use_git: bool = True,
+    git_score: float | None = None,
 ) -> float:
     """
     Score how relevant a file is to the given query (0.0 – 1.0).
@@ -37,44 +39,71 @@ def score_file(
 
     Returns a float in [0, 1].
     """
-    w = (weights or ScoringWeights()).normalized_base()
-    scores: list[float] = []
+    return min(
+        1.0,
+        sum(
+            score_file_details(
+                path,
+                content,
+                query,
+                root,
+                semantic_score=semantic_score,
+                weights=weights,
+                use_git=use_git,
+                git_score=git_score,
+            ).values()
+        ),
+    )
 
-    scores.append(_keyword_score(content, query))
-    scores.append(_path_score(path, query))
+
+def score_file_details(
+    path: Path,
+    content: str,
+    query: str,
+    root: Path,
+    *,
+    semantic_score: float | None = None,
+    weights: ScoringWeights | None = None,
+    use_git: bool = True,
+    git_score: float | None = None,
+) -> dict[str, float]:
+    """Return each scoring signal's weighted contribution to a file's score."""
+    w = (weights or ScoringWeights()).normalized_base()
+    signals: list[tuple[str, float, float]] = [
+        ("keyword", _keyword_score(content, query), w.keyword),
+        ("path", _path_score(path, query), w.path),
+    ]
 
     if path.suffix == ".py":
-        scores.append(_ast_score(content, query))
+        signals.append(("ast", _ast_score(content, query), w.ast))
     else:
         lang = path.suffix.lower()
         if lang in {".js", ".jsx"}:
-            scores.append(_ast_score_multilang(content, query, language="javascript"))
+            signals.append(("ast", _ast_score_multilang(content, query, language="javascript"), w.ast))
         elif lang in {".ts", ".tsx"}:
-            scores.append(_ast_score_multilang(content, query, language="typescript"))
+            signals.append(("ast", _ast_score_multilang(content, query, language="typescript"), w.ast))
         elif lang == ".go":
-            scores.append(_ast_score_multilang(content, query, language="go"))
+            signals.append(("ast", _ast_score_multilang(content, query, language="go"), w.ast))
 
-    git_score = _git_recency_score(path, root)
-    if git_score is not None:
-        scores.append(git_score)
+    if use_git:
+        if git_score is None:
+            git_score = _git_recency_score(path, root)
+        if git_score is not None:
+            signals.append(("git", git_score, w.git))
 
-    # Weighted average — keyword/path/ast/git.
-    weights_list = [w.keyword, w.path, w.ast, w.git]
-    while len(weights_list) > len(scores):
-        weights_list.pop()
-
+    total_weight = sum(weight for _, _, weight in signals) or 1.0
+    contributions = {
+        name: score * weight / total_weight
+        for name, score, weight in signals
+    }
     if semantic_score is not None:
-        semantic_w = max(0.0, float((weights or ScoringWeights()).semantic))
-        base_total = sum(weights_list) or 1.0
-        scaled = [(x / base_total) * (1.0 - semantic_w) for x in weights_list]
-        return min(
-            1.0,
-            sum(s * w for s, w in zip(scores, scaled, strict=False)) + semantic_score * semantic_w,
-        )
-
-    total_w = sum(weights_list) or 1.0
-    norm = [x / total_w for x in weights_list]
-    return min(1.0, sum(s * x for s, x in zip(scores, norm, strict=False)))
+        semantic_weight = min(1.0, max(0.0, float(w.semantic)))
+        contributions = {
+            name: value * (1.0 - semantic_weight)
+            for name, value in contributions.items()
+        }
+        contributions["semantic"] = semantic_score * semantic_weight
+    return contributions
 
 
 def _keyword_score(content: str, query: str) -> float:
@@ -163,27 +192,9 @@ def _ast_score_multilang(content: str, query: str, *, language: str) -> float:
 
 @lru_cache(maxsize=4096)
 def _git_recency_score(path: Path, root: Path) -> float | None:
-    """
-    Score based on how recently this file was modified in git.
-    Returns None if git is unavailable.
-    """
-    try:
-        result = subprocess.run(
-            ["git", "log", "--oneline", "-20", "--", str(path)],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            timeout=3,
-        )
-        if result.returncode != 0:
-            return None
-        lines = result.stdout.strip().splitlines()
-        if not lines:
-            return 0.1  # never touched in last 20 commits
-        # More recent commits = higher score
-        return min(1.0, len(lines) / 10)
-    except (subprocess.TimeoutExpired, FileNotFoundError):
-        return None
+    """Score a single path using the same recent-history signal as bulk ranking."""
+    scores = _git_recency_scores([path], root)
+    return scores.get(path) if scores is not None else None
 
 
 def rank_files(
@@ -194,6 +205,8 @@ def rank_files(
     use_semantic: bool = False,
     semantic_model: str = "all-mpnet-base-v2",
     weights: ScoringWeights | None = None,
+    use_git: bool = True,
+    score_details: dict[Path, dict[str, float]] | None = None,
 ) -> list[tuple[Path, str, float]]:
     """
     Score and rank a list of (path, content) tuples.
@@ -203,11 +216,24 @@ def rank_files(
     semantic_scores: dict[Path, float] = {}
     if use_semantic and files and query:
         semantic_scores = compute_semantic_scores(files, query, model_name=semantic_model, root=root)
+    git_scores = _git_recency_scores([path for path, _ in files], root) if use_git and files else None
 
     def _score_one(pc: tuple[Path, str]) -> tuple[Path, str, float]:
         path, content = pc
         sem = semantic_scores.get(path) if use_semantic else None
-        return path, content, score_file(path, content, query, root, semantic_score=sem, weights=weights)
+        details = score_file_details(
+            path,
+            content,
+            query,
+            root,
+            semantic_score=sem,
+            weights=weights,
+            use_git=use_git and git_scores is not None,
+            git_score=git_scores.get(path) if git_scores is not None else None,
+        )
+        if score_details is not None:
+            score_details[path] = details
+        return path, content, min(1.0, sum(details.values()))
 
     # Parallelize scoring for large repos.
     if len(files) >= 256:
@@ -217,3 +243,50 @@ def rank_files(
     else:
         scored = [_score_one(pc) for pc in files]
     return sorted(scored, key=lambda x: x[2], reverse=True)
+
+
+def _git_recency_scores(paths: list[Path], root: Path) -> dict[Path, float] | None:
+    """Score file recency with a few Git calls for the whole repository."""
+    try:
+        history = subprocess.run(
+            ["git", "log", "-50", "--format=%x1e%H", "--name-only", "--", "."],
+            cwd=root,
+            capture_output=True,
+            timeout=8,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+    if history.returncode != 0:
+        return None
+
+    scores = {path: 0.05 for path in paths}
+    normalized = {path.as_posix(): path for path in paths}
+    for rank, record in enumerate(history.stdout.split(b"\x1e")[1:]):
+        entries = record.strip(b"\r\n").splitlines()
+        for raw_path in entries[1:]:
+            name = raw_path.decode("utf-8", errors="replace")
+            path = normalized.get(Path(name).as_posix())
+            if path is not None and scores[path] == 0.05:
+                scores[path] = max(0.05, 1.0 - rank / 50)
+
+    try:
+        changed = subprocess.run(
+            ["git", "diff", "--name-only", "-z", "HEAD"],
+            cwd=root,
+            capture_output=True,
+            timeout=5,
+        )
+        untracked = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard", "-z"],
+            cwd=root,
+            capture_output=True,
+            timeout=5,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return scores
+    for raw_path in changed.stdout.split(b"\0") + untracked.stdout.split(b"\0"):
+        name = raw_path.decode("utf-8", errors="replace")
+        path = normalized.get(Path(name).as_posix())
+        if path is not None:
+            scores[path] = 1.0
+    return scores

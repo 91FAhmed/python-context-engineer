@@ -107,6 +107,8 @@ Without it, ctxeng uses a fast heuristic; it’s cheaper but less accurate.
 
 ## Profiling and debugging slow runs
 
+- Run `ctx p "your task"` to measure scanning, ranking, retrieval, import
+  expansion, redaction, token counting, and rendered-budget checks in one build.
 - Use `--trace` to see stage-level decisions and counts.
 - If a run feels slow, first answer:
   - How many files were discovered?
@@ -116,7 +118,10 @@ Without it, ctxeng uses a fast heuristic; it’s cheaper but less accurate.
 
 ## Benchmarks template
 
-Target: **< 5 seconds for 10K files** on a modern laptop (varies with disk + git + semantic).
+Use the scenarios below to measure performance on your own machine. Runtime depends on
+repository size, disk speed, Git history, token counting, and whether embeddings are enabled.
+For fixed local selection scenarios, run `python benchmarks/run.py --json` and
+compare selection metrics to `benchmarks/baseline.json`.
 
 Suggested benchmark scenarios:
 

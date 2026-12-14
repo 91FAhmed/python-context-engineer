@@ -1,0 +1,25 @@
+{
+  "top_k": 5,
+  "scenario_count": 3,
+  "macro_precision_at_k": 0.533,
+  "macro_recall_at_k": 1.0,
+  "mean_reciprocal_rank": 1.0,
+  "scenarios": {
+    "auth-session-refresh": {
+      "precision_at_k": 0.6,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "feature-flag-defaults": {
+      "precision_at_k": 0.6,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    "plain-format-metadata": {
+      "precision_at_k": 0.4,
+      "recall_at_k": 1.0,
+      "reciprocal_rank": 1.0
+    }
+  },
+  "note": "Synthetic fixtures only; use benchmarks/run.py --json to reproduce. Runtime is intentionally omitted because it varies by machine."
+}

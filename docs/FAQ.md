@@ -2,12 +2,12 @@
 
 ### Why ctxeng vs Cursor / Copilot?
 
-Cursor and Copilot are great for **in-editor assistance**. `ctxeng` focuses on a different problem: building a **portable**, **budget-safe**, **reproducible** context bundle you can use with *any* LLM (chat UI, API, CI).
+Cursor and Copilot are great for **in-editor assistance**. `ctxeng` focuses on a different problem: building a **portable**, **budget-aware**, **reproducible** context bundle you can use with *any* LLM (chat UI, API, CI).
 
 `ctxeng` is especially useful when you need:
 
 - deterministic selection (ranked evidence, not “whatever is open”)
-- strict token budgeting (fits the model window)
+- token-budget-aware context selection (install `ctxeng[tiktoken]` for more accurate counts)
 - safety (redaction before output/traces)
 - large-repo workflows (RAG chunk retrieval)
 - automation (CI, snapshots, tracing)
@@ -40,9 +40,10 @@ ctxeng build "Your query" --no-redact
 pip install "ctxeng[ast]"
 ```
 
-### Why is the VSCode extension disabled?
+### Are nested ignore files applied?
 
-It is currently under development and disabled to avoid unstable activation in releases. Use the CLI/Python package.
+Yes. File collection applies root and nested `.gitignore` and `.ctxengignore`
+rules in directory scope; a more local rule can override a parent rule.
 
 ### I got `Token required because branch is protected` from Codecov
 

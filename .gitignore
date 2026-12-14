@@ -8,3 +8,7 @@ build/
 .venv/
 venv/
 .env
+
+# Local video editing and render workspace; only the finished MP4 is committed.
+/assets/ctxeng-video/
+/assets/ctxeng-walkthrough.mp4

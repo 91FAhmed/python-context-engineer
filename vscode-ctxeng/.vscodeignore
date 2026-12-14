@@ -1,7 +1,0 @@
-.vscode/**
-.gitignore
-**/*.map
-**/*.ts
-src/**
-tsconfig.json
-node_modules/**
