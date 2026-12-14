@@ -63,6 +63,76 @@ def test_sources_collect_filesystem_respects_gitignore_and_allow_deny(tmp_path: 
     assert Path("ok.py") in deny_sub
 
 
+def test_sources_collect_filesystem_diagnostics_and_patterns(tmp_path: Path):
+    from ctxeng.sources import collect_filesystem
+
+    (tmp_path / ".gitignore").write_text("src/ignored.py\n", encoding="utf-8")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "good.py").write_text("print('good')\n", encoding="utf-8")
+    (src / "skip.py").write_text("print('skip')\n", encoding="utf-8")
+    (src / "ignored.py").write_text("print('ignored')\n", encoding="utf-8")
+    (src / "large.py").write_text("x" * 2048, encoding="utf-8")
+    (src / "binary.py").write_bytes(b"before\x00after")
+    (tmp_path / "notes.txt").write_text("outside include pattern\n", encoding="utf-8")
+    (tmp_path / "unsupported.bin").write_bytes(b"binary")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "dep.py").write_text("dependency\n", encoding="utf-8")
+    generated = tmp_path / ".ctxeng" / "traces"
+    generated.mkdir(parents=True)
+    (generated / "trace.py").write_text("trace\n", encoding="utf-8")
+
+    diagnostics: dict[str, str] = {}
+    files = dict(
+        collect_filesystem(
+            tmp_path,
+            max_file_size_kb=1,
+            include_patterns=["src/**"],
+            exclude_patterns=["src/skip.py"],
+            diagnostics=diagnostics,
+        )
+    )
+
+    assert set(files) == {Path("src/good.py")}
+    assert diagnostics["src/ignored.py"] == "ignored by .gitignore or .ctxengignore"
+    assert diagnostics["src/skip.py"] == "matches an exclude pattern"
+    assert diagnostics["src/large.py"] == "larger than 1 KB limit"
+    assert diagnostics["src/binary.py"] == "binary, unreadable, or changed during collection"
+    assert diagnostics["notes.txt"] == "does not match include patterns"
+    assert diagnostics["unsupported.bin"] == "unsupported file type"
+    assert diagnostics["node_modules"] == "built-in generated/dependency directory"
+    assert diagnostics[".ctxeng/traces"] == "ctxeng-generated directory"
+
+
+def test_sources_collect_explicit_reports_exclusions(tmp_path: Path):
+    from ctxeng.sources import collect_explicit
+
+    (tmp_path / ".ctxengignore").write_text("ignored.py\n", encoding="utf-8")
+    (tmp_path / "ignored.py").write_text("ignored\n", encoding="utf-8")
+    (tmp_path / "denied.py").write_text("denied\n", encoding="utf-8")
+    (tmp_path / "large.py").write_text("x" * 2048, encoding="utf-8")
+    (tmp_path / "binary.py").write_bytes(b"a\x00b")
+    (tmp_path / "good.py").write_text("good\n", encoding="utf-8")
+    diagnostics: dict[str, str] = {}
+
+    files = list(
+        collect_explicit(
+            [Path("missing.py"), Path("large.py"), Path("ignored.py"), Path("denied.py"), Path("binary.py"), Path("good.py")],
+            root=tmp_path,
+            max_file_size_kb=1,
+            deny_paths=["denied.py"],
+            diagnostics=diagnostics,
+        )
+    )
+
+    assert [(path, content.strip()) for path, content in files] == [(Path("good.py"), "good")]
+    assert diagnostics["missing.py"] == "file not found"
+    assert diagnostics["large.py"] == "larger than 1 KB limit"
+    assert diagnostics["ignored.py"] == "ignored by .gitignore or .ctxengignore"
+    assert diagnostics["denied.py"] == "excluded by allow/deny path rules"
+    assert diagnostics["binary.py"] == "binary, unreadable, or changed during collection"
+
+
 def test_sources_collect_explicit_allows_outside_root(tmp_path: Path):
     from ctxeng.sources import collect_explicit
 
@@ -88,12 +158,14 @@ def test_sources_collect_git_changed_is_mockable(tmp_path: Path, monkeypatch: py
     class R:
         def __init__(self, out: str):
             self.stdout = out
+            self.stderr = ""
+            self.returncode = 0
 
     def fake_run(cmd, cwd, capture_output, text, timeout):  # noqa: ARG001
         if cmd[:2] == ["git", "diff"]:
             return R("a.py\n")
         if cmd[:3] == ["git", "ls-files", "--others"]:
-            return R("b.py\n")
+            return R("b.py\0")
         return R("")
 
     import ctxeng.sources as sources_mod
@@ -102,6 +174,43 @@ def test_sources_collect_git_changed_is_mockable(tmp_path: Path, monkeypatch: py
     got = dict(collect_git_changed(tmp_path, base="HEAD", include_untracked=True))
     assert Path("a.py") in got
     assert Path("b.py") in got
+
+
+def test_sources_collect_git_changed_parses_statuses_and_diagnostics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import subprocess
+
+    from ctxeng.sources import collect_git_changed
+
+    for name in ("staged.py", "working.py", "renamed.py", "new.py"):
+        (tmp_path / name).write_text(name, encoding="utf-8")
+    diagnostics: dict[str, str] = {}
+    changes: dict[str, list[str]] = {}
+
+    def fake_run(cmd, **_kwargs):
+        if cmd[:2] == ["git", "diff"] and "--cached" in cmd:
+            output = "M\0staged.py\0R100\0old.py\0renamed.py\0D\0deleted.py\0"
+        elif cmd[:2] == ["git", "diff"]:
+            output = "M\0working.py\0"
+        elif cmd[:3] == ["git", "ls-files", "--others"]:
+            output = "new.py\0"
+        else:
+            output = ""
+        return subprocess.CompletedProcess(cmd, 0, stdout=output, stderr="")
+
+    import ctxeng.sources as sources_mod
+
+    monkeypatch.setattr(sources_mod.subprocess, "run", fake_run)
+    files = dict(collect_git_changed(tmp_path, diagnostics=diagnostics, git_changes=changes))
+
+    assert set(files) == {Path("staged.py"), Path("working.py"), Path("renamed.py"), Path("new.py")}
+    assert changes["staged.py"] == ["staged:m"]
+    assert changes["working.py"] == ["unstaged:m"]
+    assert changes["renamed.py"] == ["staged:renamed"]
+    assert changes["new.py"] == ["untracked:added"]
+    assert diagnostics["old.py"] == "renamed to renamed.py"
+    assert diagnostics["deleted.py"] == "staged:deleted"
 
 
 def test_redaction_masks_common_secrets_and_pii():
