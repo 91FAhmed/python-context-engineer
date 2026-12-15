@@ -100,6 +100,22 @@ small, relevance labels are hand-written, and the benchmark does not measure
 whether an LLM produces a better answer. Runtime is machine-dependent, so it is
 reported per run rather than fixed in the baseline.
 
+### Initial real-repository study
+
+The first checked-in real-repository study covers ten manually reviewed tasks
+across five pinned Python projects: Flask, Requests, HTTPX, Rich, and Typer. It
+compares ctxeng with path-order and BM25 at K=10. In this small dataset, ctxeng
+beats path order, while BM25 is slightly ahead of ctxeng. The files and labels,
+reproduction commands, and per-task output are published in the
+[benchmark guide](../benchmarks/README.md), [manifest](../benchmarks/real_cases.json),
+and [initial results](../benchmarks/results/real_cases_initial.json).
+
+Treat these numbers as an early diagnostic, not a general quality claim. The
+tasks and labels were manually written by the project maintainer, the dataset is
+small and Python-only, and the study does not evaluate generated LLM answers.
+Expand the repository and task mix and seek independent label review before
+using the scores as comparative evidence.
+
 To add stronger evidence, contributors should add reviewed scenarios from
 different project types, keep expected-file labels explainable, and compare
 before/after metrics on the same fixtures. Real repositories should be used

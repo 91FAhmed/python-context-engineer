@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import platform
 import re
 import subprocess
 import sys
@@ -91,7 +92,21 @@ def run_case(case: dict[str, Any], manifest_dir: Path, top_k: int) -> dict[str, 
         (path.as_posix(), content)
         for path, content in collect_filesystem(repo, respect_gitignore=True)
     ]
-    expected = {Path(path).as_posix() for path in case["expected_files"]}
+    if not isinstance(case.get("name"), str) or not case["name"].strip():
+        raise ValueError("Each benchmark case must have a non-empty name")
+    if not isinstance(case.get("query"), str) or not case["query"].strip():
+        raise ValueError(f"{case['name']}: query must be a non-empty string")
+    expected_values = case.get("expected_files")
+    if not isinstance(expected_values, list) or not expected_values:
+        raise ValueError(f"{case['name']}: expected_files must be a non-empty list")
+    expected = {Path(path).as_posix() for path in expected_values}
+    available = {path for path, _content in files}
+    missing = expected - available
+    if missing:
+        raise ValueError(
+            f"{case['name']}: expected files are missing or ignored by the checkout: "
+            + ", ".join(sorted(missing))
+        )
     started = time.perf_counter()
     context = ContextEngine(
         root=repo,
@@ -109,6 +124,7 @@ def run_case(case: dict[str, Any], manifest_dir: Path, top_k: int) -> dict[str, 
     bm25_ranked = _bm25_rank(files, case["query"])
     return {
         "name": case["name"],
+        "upstream": case.get("upstream"),
         "revision": revision,
         "query": case["query"],
         "expected_files": sorted(expected),
@@ -127,6 +143,11 @@ def main() -> None:
     )
     parser.add_argument("manifest", type=Path, help="JSON file containing cases, paths, and relevance labels")
     parser.add_argument("--top-k", type=int, default=10, help="Number of files to score (default: 10)")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Write the JSON report to this path instead of standard output",
+    )
     args = parser.parse_args()
     if args.top_k <= 0:
         parser.error("--top-k must be positive")
@@ -145,7 +166,21 @@ def main() -> None:
         }
         for baseline in ("ctxeng", "path_order", "bm25")
     }
-    print(json.dumps({"top_k": args.top_k, "cases": len(results), "aggregate": aggregate, "results": results}, indent=2))
+    report = json.dumps(
+        {
+            "top_k": args.top_k,
+            "cases": len(results),
+            "environment": {"python": platform.python_version(), "platform": platform.platform()},
+            "aggregate": aggregate,
+            "results": results,
+        },
+        indent=2,
+    )
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(report + "\n", encoding="utf-8")
+    else:
+        print(report)
 
 
 if __name__ == "__main__":

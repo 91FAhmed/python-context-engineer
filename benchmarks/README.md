@@ -26,18 +26,57 @@ that selection quality has been validated across real-world repositories.
 
 `run_repositories.py` compares ctxeng with a simple path-order baseline and BM25
 on locally checked-out repositories. This runner makes no network or model calls.
-Use the [example manifest](real_cases.example.json) as a starting point:
+The checked-in [initial study](real_cases.json) contains ten manually reviewed
+tasks across Flask, Requests, HTTPX, Rich, and Typer. Each case pins a full commit
+SHA, records its upstream repository, and lists task-relevant source/test files.
+The labels are a compact gold set, not an exhaustive list of every file that
+could help a developer.
+
+Check out each repository at its pinned revision under `benchmarks/checkouts/`.
+For example:
 
 ```bash
-python benchmarks/run_repositories.py benchmarks/real_cases.json --top-k 10
+git clone https://github.com/pallets/flask benchmarks/checkouts/flask
+git -C benchmarks/checkouts/flask checkout 49943b5a94413a530761350f04e896f76e8d620e
+git clone https://github.com/psf/requests benchmarks/checkouts/requests
+git -C benchmarks/checkouts/requests checkout 76dfda3dbbe33933fa68700320ad889a3b97aa6a
+git clone https://github.com/encode/httpx benchmarks/checkouts/httpx
+git -C benchmarks/checkouts/httpx checkout e347fb5e93b91f7cf63a575f595f33db8d90fe20
+git clone https://github.com/Textualize/rich benchmarks/checkouts/rich
+git -C benchmarks/checkouts/rich checkout 7d1483398facc2a90e7dd247cf5a355980fb2d97
+git clone https://github.com/fastapi/typer benchmarks/checkouts/typer
+git -C benchmarks/checkouts/typer checkout 2af372f774cbd108a2c00a2511701beaa8101325
 ```
 
-For reproducibility, pin each checkout to a full commit SHA in the manifest and
-record a concrete task plus manually reviewed relevant-file labels. The script
-checks the pinned revision and emits per-task and macro precision@K, recall@K,
-and MRR. Do not publish a score until the dataset contains a meaningful set of
-diverse repositories and its labels have been reviewed. The example is a schema
-template, not benchmark evidence.
+Checkouts are ignored by Git and are not included in the package or benchmark
+results. Run:
+
+```bash
+python benchmarks/run_repositories.py benchmarks/real_cases.json --top-k 10 \
+  --output benchmarks/results/real_cases_initial.json
+```
+
+The [initial report](results/real_cases_initial.json) is a reproducible snapshot
+for the pinned revisions. At K=10, macro results were:
+
+| Method | Precision@10 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| ctxeng | 0.14 | 0.65 | 0.2148 |
+| Path order | 0.00 | 0.00 | 0.0000 |
+| BM25 | 0.16 | 0.70 | 0.3367 |
+
+On this small initial set, ctxeng beats path order, while BM25 is slightly ahead
+of ctxeng. This is an early diagnostic, not evidence that ctxeng outperforms
+retrieval baselines. The ten tasks cover five Python repositories and labels
+were reviewed manually by inspecting each task's implementation and tests. Add
+more languages, repositories, and independently reviewed tasks before making
+broader quality claims. Per-case timing is machine-specific and should not be
+compared as a stable score. The stored run records Python 3.12.10 and Windows 11
+in its environment metadata.
+
+The runner verifies the pinned checkout and fails if a labeled file is missing
+or ignored, to help catch stale or invalid labels. Use the
+[example manifest](real_cases.example.json) as a schema template for new cases.
 
 For an answer-quality study, keep a separate evaluation set with fixed prompts,
 model versions, answer rubrics, and disclosed API costs. This selection runner

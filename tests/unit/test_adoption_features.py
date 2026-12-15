@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import runpy
 import sys
 import types
 from pathlib import Path
@@ -17,6 +18,25 @@ from ctxeng.multilang_import_graph import build_multilang_import_graph
 from ctxeng.project_config import load_project_config
 from ctxeng.scoring_config import load_default_scoring_config, load_scoring_config
 from ctxeng.snapshots import diff_snapshots, write_snapshot
+
+
+def test_real_repository_benchmark_rejects_missing_labels(tmp_path: Path) -> None:
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / "present.py").write_text("def useful(): return 1\n", encoding="utf-8")
+    runner = runpy.run_path(str(Path(__file__).parents[2] / "benchmarks" / "run_repositories.py"))
+
+    with pytest.raises(ValueError, match="expected files are missing or ignored"):
+        runner["run_case"](
+            {
+                "name": "invalid-label",
+                "repo": str(checkout),
+                "query": "find useful",
+                "expected_files": ["missing.py"],
+            },
+            tmp_path,
+            5,
+        )
 
 
 def test_project_config_loads_cli_defaults_and_filters(tmp_path: Path) -> None:

@@ -1,0 +1,421 @@
+{
+  "top_k": 10,
+  "cases": 10,
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "aggregate": {
+    "ctxeng": {
+      "precision_at_k": 0.14,
+      "recall_at_k": 0.65,
+      "mrr": 0.2148
+    },
+    "path_order": {
+      "precision_at_k": 0.0,
+      "recall_at_k": 0.0,
+      "mrr": 0.0
+    },
+    "bm25": {
+      "precision_at_k": 0.16,
+      "recall_at_k": 0.7,
+      "mrr": 0.3367
+    }
+  },
+  "results": [
+    {
+      "name": "flask-app-context-teardown",
+      "upstream": "https://github.com/pallets/flask",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "query": "Fix application context teardown so registered callbacks run in reverse order and receive the correct exception.",
+      "expected_files": [
+        "src/flask/app.py",
+        "src/flask/ctx.py",
+        "src/flask/sansio/app.py",
+        "tests/test_appctx.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.25,
+        "mrr": 0.1111
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.3,
+        "recall_at_k": 0.75,
+        "mrr": 0.5
+      },
+      "ctxeng_selected": [
+        "docs/errorhandling.rst",
+        "CHANGES.rst",
+        "docs/lifecycle.rst",
+        "docs/api.rst",
+        "docs/appcontext.rst",
+        "docs/quickstart.rst",
+        "docs/config.rst",
+        "docs/tutorial/tests.rst",
+        "src/flask/app.py",
+        "tests/test_cli.py"
+      ],
+      "tokens": 275032,
+      "seconds": 1.3749
+    },
+    {
+      "name": "flask-blueprint-error-handler",
+      "upstream": "https://github.com/pallets/flask",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "query": "Investigate which blueprint error handler takes precedence when a blueprint route raises an exception.",
+      "expected_files": [
+        "src/flask/app.py",
+        "src/flask/blueprints.py",
+        "src/flask/sansio/blueprints.py",
+        "tests/test_blueprints.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.25,
+        "mrr": 0.1111
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.25,
+        "mrr": 0.2
+      },
+      "ctxeng_selected": [
+        "docs/blueprints.rst",
+        "docs/errorhandling.rst",
+        "CHANGES.rst",
+        "docs/api.rst",
+        "docs/config.rst",
+        "docs/lifecycle.rst",
+        "docs/tutorial/views.rst",
+        "src/flask/sansio/app.py",
+        "src/flask/app.py",
+        "tests/test_basic.py"
+      ],
+      "tokens": 275032,
+      "seconds": 1.1914
+    },
+    {
+      "name": "requests-strip-auth-on-redirect",
+      "upstream": "https://github.com/psf/requests",
+      "revision": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "query": "When a Session follows a redirect to a different host, remove Authorization unless the redirect is considered safe.",
+      "expected_files": [
+        "src/requests/sessions.py",
+        "tests/test_requests.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.3333
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.5
+      },
+      "ctxeng_selected": [
+        "HISTORY.md",
+        "docs/user/advanced.rst",
+        "tests/test_requests.py",
+        "docs/user/quickstart.rst",
+        "src/requests/models.py",
+        "src/requests/sessions.py",
+        "src/requests/utils.py",
+        "tests/test_lowlevel.py",
+        "src/requests/adapters.py",
+        "tests/test_utils.py"
+      ],
+      "tokens": 153306,
+      "seconds": 0.6103
+    },
+    {
+      "name": "requests-query-params-before-fragment",
+      "upstream": "https://github.com/psf/requests",
+      "revision": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "query": "Fix prepared request URL encoding so query parameters are appended before a URL fragment without changing parameter order.",
+      "expected_files": [
+        "src/requests/models.py",
+        "tests/test_requests.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.2
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.25
+      },
+      "ctxeng_selected": [
+        "HISTORY.md",
+        "docs/user/advanced.rst",
+        "docs/api.rst",
+        "docs/user/quickstart.rst",
+        "src/requests/models.py",
+        "src/requests/utils.py",
+        "tests/test_requests.py",
+        "src/requests/sessions.py",
+        "src/requests/cookies.py",
+        "tests/test_utils.py"
+      ],
+      "tokens": 153305,
+      "seconds": 0.6941
+    },
+    {
+      "name": "httpx-sync-follow-redirects",
+      "upstream": "https://github.com/encode/httpx",
+      "revision": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "query": "Fix synchronous client redirect following for relative locations and redirect limit handling.",
+      "expected_files": [
+        "httpx/_client.py",
+        "tests/client/test_redirects.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.5
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr": 0.3333
+      },
+      "ctxeng_selected": [
+        "CHANGELOG.md",
+        "httpx/_client.py",
+        "docs/advanced/transports.md",
+        "docs/compatibility.md",
+        "tests/client/test_redirects.py",
+        "docs/quickstart.md",
+        "docs/async.md",
+        ".github/CONTRIBUTING.md",
+        "tests/client/test_client.py",
+        "tests/client/test_headers.py"
+      ],
+      "tokens": 260203,
+      "seconds": 0.8712
+    },
+    {
+      "name": "httpx-response-charset-decoding",
+      "upstream": "https://github.com/encode/httpx",
+      "revision": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "query": "Correct Response.text decoding to prefer the charset declared in the Content-Type header.",
+      "expected_files": [
+        "httpx/_models.py",
+        "tests/models/test_responses.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.25
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.5
+      },
+      "ctxeng_selected": [
+        "docs/advanced/text-encodings.md",
+        "CHANGELOG.md",
+        "docs/compatibility.md",
+        "httpx/_models.py",
+        "docs/quickstart.md",
+        "docs/advanced/extensions.md",
+        "httpx/_content.py",
+        "tests/models/test_responses.py",
+        "httpx/_client.py",
+        "tests/test_decoders.py"
+      ],
+      "tokens": 260205,
+      "seconds": 0.8559
+    },
+    {
+      "name": "rich-dumb-terminal-dimensions",
+      "upstream": "https://github.com/Textualize/rich",
+      "revision": "7d1483398facc2a90e7dd247cf5a355980fb2d97",
+      "query": "Fix Console terminal dimensions when TERM is dumb or terminal size detection falls back to defaults.",
+      "expected_files": [
+        "rich/console.py",
+        "tests/test_console.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.3333
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.25
+      },
+      "ctxeng_selected": [
+        "docs/source/console.rst",
+        "CHANGELOG.md",
+        "rich/console.py",
+        "docs/source/progress.rst",
+        "docs/source/style.rst",
+        "tests/test_console.py",
+        "README.md",
+        "README.tr.md",
+        "rich/syntax.py",
+        "rich/table.py"
+      ],
+      "tokens": 999893,
+      "seconds": 3.9638
+    },
+    {
+      "name": "rich-table-expand-width",
+      "upstream": "https://github.com/Textualize/rich",
+      "revision": "7d1483398facc2a90e7dd247cf5a355980fb2d97",
+      "query": "Fix Table expand behavior so columns and rendered rows use the available console width correctly.",
+      "expected_files": [
+        "rich/table.py",
+        "tests/test_table.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr": 0.1667
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "mrr": 0.5
+      },
+      "ctxeng_selected": [
+        "docs/source/console.rst",
+        "docs/source/tables.rst",
+        "CHANGELOG.md",
+        "README.md",
+        "docs/source/progress.rst",
+        "rich/table.py",
+        "README.de-ch.md",
+        "README.tr.md",
+        "rich/console.py",
+        "docs/source/protocol.rst"
+      ],
+      "tokens": 998952,
+      "seconds": 3.8369
+    },
+    {
+      "name": "typer-nested-app-mounting",
+      "upstream": "https://github.com/fastapi/typer",
+      "revision": "2af372f774cbd108a2c00a2511701beaa8101325",
+      "query": "Fix mounting a nested Typer application so its subcommands are registered and invoked under the parent command.",
+      "expected_files": [
+        "tests/test_cli/test_multi_app_sub.py",
+        "typer/main.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "ctxeng_selected": [
+        "docs/tutorial/commands/index.md",
+        "docs/tutorial/subcommands/nested-subcommands.md",
+        "README.md",
+        "docs/index.md",
+        "docs/release-notes.md",
+        "docs/tutorial/subcommands/add-typer.md",
+        "docs/tutorial/subcommands/name-and-help.md",
+        "typer/.agents/skills/typer/SKILL.md",
+        "typer/_click/core.py",
+        "docs/tutorial/typer-command.md"
+      ],
+      "tokens": 406454,
+      "seconds": 2.3601
+    },
+    {
+      "name": "typer-rich-help-rendering",
+      "upstream": "https://github.com/fastapi/typer",
+      "revision": "2af372f774cbd108a2c00a2511701beaa8101325",
+      "query": "Fix Rich-formatted CLI help panels so option names, descriptions, and metavar values render correctly.",
+      "expected_files": [
+        "tests/test_rich_utils.py",
+        "typer/rich_utils.py"
+      ],
+      "ctxeng": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr": 0.1429
+      },
+      "path_order": {
+        "precision_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "mrr": 0.0
+      },
+      "bm25": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr": 0.3333
+      },
+      "ctxeng_selected": [
+        "docs/release-notes.md",
+        "docs/tutorial/options-autocompletion.md",
+        "docs/tutorial/commands/help.md",
+        "docs/tutorial/arguments/help.md",
+        "docs/tutorial/options/callback-and-context.md",
+        "typer/core.py",
+        "typer/rich_utils.py",
+        "docs/tutorial/options/help.md",
+        "typer/params.py",
+        "typer/_click/core.py"
+      ],
+      "tokens": 406453,
+      "seconds": 2.4084
+    }
+  ]
+}

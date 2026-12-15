@@ -1,0 +1,121 @@
+{
+  "dataset_version": 1,
+  "title": "ctxeng initial real-repository selection benchmark",
+  "notes": "Ten manually reviewed tasks across five pinned Python repositories. The expected_files labels are a small task-focused gold set, not an exhaustive list of every file that could help an implementation.",
+  "cases": [
+    {
+      "name": "flask-app-context-teardown",
+      "upstream": "https://github.com/pallets/flask",
+      "repo": "checkouts/flask",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "query": "Fix application context teardown so registered callbacks run in reverse order and receive the correct exception.",
+      "expected_files": [
+        "src/flask/app.py",
+        "src/flask/ctx.py",
+        "src/flask/sansio/app.py",
+        "tests/test_appctx.py"
+      ]
+    },
+    {
+      "name": "flask-blueprint-error-handler",
+      "upstream": "https://github.com/pallets/flask",
+      "repo": "checkouts/flask",
+      "revision": "49943b5a94413a530761350f04e896f76e8d620e",
+      "query": "Investigate which blueprint error handler takes precedence when a blueprint route raises an exception.",
+      "expected_files": [
+        "src/flask/app.py",
+        "src/flask/blueprints.py",
+        "src/flask/sansio/blueprints.py",
+        "tests/test_blueprints.py"
+      ]
+    },
+    {
+      "name": "requests-strip-auth-on-redirect",
+      "upstream": "https://github.com/psf/requests",
+      "repo": "checkouts/requests",
+      "revision": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "query": "When a Session follows a redirect to a different host, remove Authorization unless the redirect is considered safe.",
+      "expected_files": [
+        "src/requests/sessions.py",
+        "tests/test_requests.py"
+      ]
+    },
+    {
+      "name": "requests-query-params-before-fragment",
+      "upstream": "https://github.com/psf/requests",
+      "repo": "checkouts/requests",
+      "revision": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "query": "Fix prepared request URL encoding so query parameters are appended before a URL fragment without changing parameter order.",
+      "expected_files": [
+        "src/requests/models.py",
+        "tests/test_requests.py"
+      ]
+    },
+    {
+      "name": "httpx-sync-follow-redirects",
+      "upstream": "https://github.com/encode/httpx",
+      "repo": "checkouts/httpx",
+      "revision": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "query": "Fix synchronous client redirect following for relative locations and redirect limit handling.",
+      "expected_files": [
+        "httpx/_client.py",
+        "tests/client/test_redirects.py"
+      ]
+    },
+    {
+      "name": "httpx-response-charset-decoding",
+      "upstream": "https://github.com/encode/httpx",
+      "repo": "checkouts/httpx",
+      "revision": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "query": "Correct Response.text decoding to prefer the charset declared in the Content-Type header.",
+      "expected_files": [
+        "httpx/_models.py",
+        "tests/models/test_responses.py"
+      ]
+    },
+    {
+      "name": "rich-dumb-terminal-dimensions",
+      "upstream": "https://github.com/Textualize/rich",
+      "repo": "checkouts/rich",
+      "revision": "7d1483398facc2a90e7dd247cf5a355980fb2d97",
+      "query": "Fix Console terminal dimensions when TERM is dumb or terminal size detection falls back to defaults.",
+      "expected_files": [
+        "rich/console.py",
+        "tests/test_console.py"
+      ]
+    },
+    {
+      "name": "rich-table-expand-width",
+      "upstream": "https://github.com/Textualize/rich",
+      "repo": "checkouts/rich",
+      "revision": "7d1483398facc2a90e7dd247cf5a355980fb2d97",
+      "query": "Fix Table expand behavior so columns and rendered rows use the available console width correctly.",
+      "expected_files": [
+        "rich/table.py",
+        "tests/test_table.py"
+      ]
+    },
+    {
+      "name": "typer-nested-app-mounting",
+      "upstream": "https://github.com/fastapi/typer",
+      "repo": "checkouts/typer",
+      "revision": "2af372f774cbd108a2c00a2511701beaa8101325",
+      "query": "Fix mounting a nested Typer application so its subcommands are registered and invoked under the parent command.",
+      "expected_files": [
+        "typer/main.py",
+        "tests/test_cli/test_multi_app_sub.py"
+      ]
+    },
+    {
+      "name": "typer-rich-help-rendering",
+      "upstream": "https://github.com/fastapi/typer",
+      "repo": "checkouts/typer",
+      "revision": "2af372f774cbd108a2c00a2511701beaa8101325",
+      "query": "Fix Rich-formatted CLI help panels so option names, descriptions, and metavar values render correctly.",
+      "expected_files": [
+        "typer/rich_utils.py",
+        "tests/test_rich_utils.py"
+      ]
+    }
+  ]
+}

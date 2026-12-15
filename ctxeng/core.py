@@ -494,19 +494,34 @@ class ContextEngine:
             import subprocess
             r = subprocess.run(
                 ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-                cwd=self.root, capture_output=True, text=True, timeout=2
+                cwd=self.root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=2,
             )
             if r.returncode == 0:
                 meta["git_branch"] = r.stdout.strip()
             commit = subprocess.run(
                 ["git", "rev-parse", "HEAD"],
-                cwd=self.root, capture_output=True, text=True, timeout=2
+                cwd=self.root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=2,
             )
             if commit.returncode == 0:
                 meta["git_commit"] = commit.stdout.strip()
             r2 = subprocess.run(
                 ["git", "log", "-1", "--format=%h %s"],
-                cwd=self.root, capture_output=True, text=True, timeout=2
+                cwd=self.root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=2,
             )
             if r2.returncode == 0:
                 meta["last_commit"] = r2.stdout.strip()
