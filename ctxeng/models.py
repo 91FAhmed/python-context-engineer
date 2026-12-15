@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
@@ -100,8 +101,8 @@ class Context:
         Render the context as a formatted string ready to paste into an LLM.
 
         Args:
-            fmt: One of 'xml', 'markdown', 'plain'. Default 'xml' works best
-                 with Claude and GPT-4.
+            fmt: One of 'xml', 'markdown', 'plain', or 'json'. Default 'xml' works
+                 best with Claude and GPT-4; JSON is for programmatic consumers.
 
         Returns:
             Formatted context string.
@@ -112,7 +113,48 @@ class Context:
             return self._render_markdown()
         if fmt == "plain":
             return self._render_plain()
-        raise ValueError(f"Unsupported context format: {fmt!r}. Choose xml, markdown, or plain.")
+        if fmt == "json":
+            return self._render_json()
+        raise ValueError(
+            f"Unsupported context format: {fmt!r}. Choose xml, markdown, plain, or json."
+        )
+
+    def _render_json(self) -> str:
+        """Render a stable machine-readable context bundle for CI and integrations."""
+        def serialize_file(item: ContextFile) -> dict[str, object]:
+            return {
+                "path": item.path.as_posix(),
+                "content": item.content,
+                "relevance_score": item.relevance_score,
+                "token_count": item.token_count,
+                "inclusion_reason": item.inclusion_reason,
+                "language": item.language,
+                "truncated": item.is_truncated,
+                "redaction_count": item.redaction_count,
+                "score_reasons": item.score_reasons,
+            }
+
+        data = {
+            "schema_version": 1,
+            "query": self.query,
+            "metadata": self.metadata,
+            "system_prompt": self.system_prompt,
+            "fewshot_examples": self.fewshot_examples,
+            "total_tokens": self.total_tokens,
+            "budget": {
+                "total": self.budget.total,
+                "reserved_output": self.budget.reserved_output,
+                "reserved_system": self.budget.reserved_system,
+                "available": self.budget.available,
+            } if self.budget else None,
+            "cost_estimate": self.cost_estimate,
+            "files": [serialize_file(item) for item in self.files],
+            "skipped_files": [serialize_file(item) for item in self.skipped_files],
+            "exclusion_reasons": self.exclusion_reasons,
+            "git_changes": self.git_changes,
+            "timings_ms": self.timings_ms,
+        }
+        return json.dumps(data, ensure_ascii=False, indent=2)
 
     def _render_xml(self) -> str:
         parts = []

@@ -84,6 +84,16 @@ def score_file_details(
             signals.append(("ast", _ast_score_multilang(content, query, language="typescript"), w.ast))
         elif lang == ".go":
             signals.append(("ast", _ast_score_multilang(content, query, language="go"), w.ast))
+        elif lang == ".java":
+            signals.append(("ast", _ast_score_multilang(content, query, language="java"), w.ast))
+        elif lang == ".rs":
+            signals.append(("ast", _ast_score_multilang(content, query, language="rust"), w.ast))
+        elif lang == ".c":
+            signals.append(("ast", _ast_score_multilang(content, query, language="c"), w.ast))
+        elif lang in {".cpp", ".hpp", ".cc", ".cxx", ".hxx"}:
+            signals.append(("ast", _ast_score_multilang(content, query, language="cpp"), w.ast))
+        elif lang == ".h":
+            signals.append(("ast", _ast_score_multilang(content, query, language="c"), w.ast))
 
     if use_git:
         if git_score is None:

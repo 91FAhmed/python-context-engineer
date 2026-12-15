@@ -1,0 +1,48 @@
+name: Build ctxeng context
+description: Build focused repository context for an LLM task
+inputs:
+  query:
+    description: Task or review question used to rank repository files
+    required: true
+  output:
+    description: Path where the context bundle is written
+    required: false
+    default: ctxeng-context.md
+  format:
+    description: Context format (markdown, xml, or plain)
+    required: false
+    default: markdown
+  git-diff:
+    description: Restrict context to changed Git files
+    required: false
+    default: "false"
+  git-base:
+    description: Base ref for Git review context
+    required: false
+    default: HEAD
+outputs:
+  context-file:
+    description: Path to the generated context bundle
+    value: ${{ steps.build.outputs.context-file }}
+runs:
+  using: composite
+  steps:
+    - name: Install ctxeng
+      shell: bash
+      run: python -m pip install --disable-pip-version-check ctxeng
+    - name: Build context
+      id: build
+      shell: bash
+      env:
+        CTXENG_QUERY: ${{ inputs.query }}
+        CTXENG_OUTPUT: ${{ inputs.output }}
+        CTXENG_FORMAT: ${{ inputs.format }}
+        CTXENG_GIT_DIFF: ${{ inputs.git-diff }}
+        CTXENG_GIT_BASE: ${{ inputs.git-base }}
+      run: |
+        args=(ci "$CTXENG_QUERY" --output "$CTXENG_OUTPUT" --fmt "$CTXENG_FORMAT")
+        if [[ "$CTXENG_GIT_DIFF" == "true" ]]; then
+          args+=(--git-diff --git-base "$CTXENG_GIT_BASE")
+        fi
+        ctx "${args[@]}"
+        echo "context-file=$CTXENG_OUTPUT" >> "$GITHUB_OUTPUT"

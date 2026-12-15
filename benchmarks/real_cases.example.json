@@ -1,0 +1,16 @@
+{
+  "dataset_version": 1,
+  "notes": "Copy this file, pin each repository to a full commit SHA, and manually review relevant-file labels.",
+  "cases": [
+    {
+      "name": "example-task",
+      "repo": "./checkouts/example-project",
+      "revision": "REPLACE_WITH_FULL_COMMIT_SHA",
+      "query": "Describe a concrete implementation or debugging task",
+      "expected_files": [
+        "src/path/to/implementation.py",
+        "tests/path/to/relevant_test.py"
+      ]
+    }
+  ]
+}

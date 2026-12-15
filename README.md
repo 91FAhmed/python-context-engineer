@@ -18,9 +18,21 @@
   <img src="assets/ctxeng-demo.gif" alt="ctxeng demo" width="700" />
 </p>
 
+### Short terminal demos
+
+See the selection explanation, Git review workflow, and per-stage performance profile:
+
+<table>
+  <tr>
+    <td align="center"><strong>Explain selection</strong><br><img src="assets/ctxeng-why.gif" alt="ctx why explains selected files and ranking signals" width="320"></td>
+    <td align="center"><strong>Review Git changes</strong><br><img src="assets/ctxeng-review.gif" alt="ctx r builds context from changed files" width="320"></td>
+    <td align="center"><strong>Profile a build</strong><br><img src="assets/ctxeng-profile.gif" alt="ctx p shows retrieval and token counting timings" width="320"></td>
+  </tr>
+</table>
+
 ### Full narrated walkthrough
 
-This narrated walkthrough shows the task workflow, why files are selected, Git review context, profiling, and the benchmark scope.
+Here is a narrated walkthrough of ctxeng in action, including the task workflow, why files are selected, Git review context, profiling, and the benchmark scope. [Watch or download the video](assets/ctxeng-walkthrough-v2.mp4).
 
 <p align="center">
   <video controls width="100%" src="https://github.com/sayeem3051/python-context-engineer/raw/refs/heads/main/assets/ctxeng-walkthrough-v2.mp4">
@@ -34,10 +46,13 @@ Install the CLI and generate context for a task:
 
 ```bash
 python -m pip install ctxeng
+ctx init
 ctx f "Fix the expired login session refresh bug" -o context.md
 ```
 
 Open `context.md`, review its contents, and paste it into your preferred LLM. `ctxeng` builds the context locally and does not send your repository to an LLM service.
+
+Run `ctx init` once to create `.ctxengignore` and `.ctxeng.yaml`. Existing files are left untouched. The default ignore file excludes common generated context output names. Run `ctx demo` to see a complete example using a temporary sample repository; it makes no model or network calls and leaves your working tree unchanged.
 
 ### The short commands
 
@@ -47,6 +62,8 @@ ctx r                                             # Build context for Git change
 ctx why "Trace the login session refresh flow"    # Explain file selection
 ctx p "Trace the login session refresh flow"      # Profile build stages
 ctx info                                          # Show repository information
+ctx init                                          # Create starter project configuration
+ctx demo                                          # Try ctxeng on a temporary sample repo
 ```
 
 `ctx` is a short entry point for `ctxeng`. You can also use the full form, for example `ctxeng build "Fix the login bug"`. Run `ctx --help` or `ctx f --help` for command options.
@@ -118,6 +135,7 @@ The core package requires Python 3.10 or newer. Install optional dependencies on
 | File watching | `pip install "ctxeng[watch]"` |
 | Semantic similarity ranking | `pip install "ctxeng[semantic]"` |
 | Additional tree-sitter symbols | `pip install "ctxeng[ast]"` |
+| MCP server for coding agents | `pip install "ctxeng[mcp]"` |
 | Anthropic integration | `pip install "ctxeng[anthropic]"` |
 | OpenAI integration | `pip install "ctxeng[openai]"` |
 | LangChain integration | `pip install "ctxeng[langchain]"` |
@@ -130,8 +148,8 @@ The default build does not call a model. Optional semantic ranking runs with loc
 The build follows four stages:
 
 1. **Discover files.** Walk the repository and apply built-in exclusions, `.gitignore` and `.ctxengignore` rules, include/exclude patterns, allow/deny path filters, and the maximum file-size limit.
-2. **Rank candidates.** Score task and path matches, Python AST symbols, and recent Git activity. Semantic similarity is optional. `--no-git` disables the Git-recency signal.
-3. **Add related context.** Follow local Python imports by default. Optional RAG retrieves relevant file chunks; guidance files can also be included when relevant.
+2. **Rank candidates.** Score task and path matches, language symbols, and recent Git activity. Python symbols are built in; JS/TS, Go, Java, Rust, and C/C++ symbols use the optional tree-sitter extra. Semantic similarity is optional. `--no-git` disables the Git-recency signal.
+3. **Add related context.** Follow local imports for Python, JS/TS, Go, Java, Rust, and C/C++ where paths can be resolved. Optional RAG retrieves relevant file chunks; guidance files can also be included when relevant.
 4. **Prepare the bundle.** Apply redaction, estimate token use, fit files to the budget, and render the chosen output format.
 
 ### Ignore rules
@@ -194,6 +212,17 @@ ctx f "Add validation to account creation" --fewshot --trace --snapshot -o conte
 
 Few-shot examples are read from `.ctxeng/examples` by default. Traces are written beneath `.ctxeng/traces/`; snapshots are saved under `.ctxeng/snapshots/`. These local files can contain portions of repository context—review them before sharing or committing.
 
+Compare two saved context snapshots to see added/removed files, changed file content, and token-count changes:
+
+```bash
+ctx f "Trace login refresh" --snapshot --snapshot-id before
+# Make a code change, then build again:
+ctx f "Trace login refresh" --snapshot --snapshot-id after
+ctx diff before after
+```
+
+Snapshots include the Git commit SHA when the repository is available. Use `ctx diff before after --fmt json` for automation.
+
 ### Watch files or run in CI
 
 ```bash
@@ -204,6 +233,66 @@ ctxeng ci "Review changed files" --git-diff --output context.md --fmt markdown
 ```
 
 `watch` rebuilds context as files change. `ci` is non-interactive and requires an output path. Run `ctxeng watch --help` or `ctxeng ci --help` for all options.
+
+### Use the GitHub Action
+
+The repository provides a composite action that installs `ctxeng`, builds a bundle, and exposes its path as `context-file`. Check out the repository and set up Python before using it:
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0
+  - uses: actions/setup-python@v5
+    with:
+      python-version: "3.12"
+  - uses: Sayeem3051/python-context-engineer@main
+    id: context
+    with:
+      query: "Review changed code for regressions and missing tests"
+      git-diff: "true"
+      git-base: ${{ github.event.pull_request.base.sha }}
+      output: ctxeng-context.md
+  - uses: actions/upload-artifact@v4
+    with:
+      name: ctxeng-context
+      path: ${{ steps.context.outputs.context-file }}
+```
+
+Use a release tag containing the action once one is published. The action creates a context artifact; it does not send repository content to an LLM.
+
+### Use with pre-commit
+
+After installing `ctxeng` and `pre-commit`, register the included opt-in hook:
+
+```yaml
+repos:
+  - repo: https://github.com/sayeem3051/python-context-engineer
+    rev: main # Pin this to a release tag once the hook is included in a tagged release.
+    hooks:
+      - id: ctxeng-review-context
+```
+
+Run `pre-commit run ctxeng-review-context --hook-stage manual` to create `.ctxeng/review-context.md` for the current Git changes. This is an explicit context-generation step, not a commit gate.
+
+### Connect an MCP client
+
+Install the MCP extra, then configure your coding agent to launch ctxeng over local stdio. The server is scoped to the project root passed on the command line and exposes `build_context`, `review_changes`, and `explain_context`. It uses `.ctxeng.yaml` settings, redacts by default, and does not call an LLM.
+
+Example MCP server entry (the exact config file varies by client):
+
+```json
+{
+  "mcpServers": {
+    "ctxeng": {
+      "command": "/absolute/path/to/ctxeng",
+      "args": ["--root", "/absolute/path/to/project", "mcp"]
+    }
+  }
+}
+```
+
+Use this same stdio server with MCP-compatible clients such as Cursor, Claude Code, Copilot, and Claude Desktop. Each client has its own MCP configuration location and restart steps. `ctxeng[mcp]` installs the official MCP SDK; it is optional and is not required for the CLI or Python API.
 
 ## Python library
 
@@ -274,6 +363,10 @@ The primary commands are:
 | `ctx why QUERY` | Explain ranking and selection decisions. |
 | `ctx p QUERY` | Profile build stages. |
 | `ctx info` | Show repository information and file statistics. |
+| `ctx init` | Create `.ctxengignore` and starter project settings without overwriting existing files. |
+| `ctx demo` | Try a complete example in a temporary project; no network or model calls. |
+| `ctx mcp` | Serve build, review, and explanation tools to MCP-compatible agents. |
+| `ctx diff BEFORE AFTER` | Compare selected files, content, and token totals from two saved snapshots. |
 | `ctx watch QUERY` | Rebuild context when files change. Requires the `watch` extra. |
 | `ctxeng ci QUERY` | Write context for a pipeline. Requires `--output`. |
 
@@ -282,7 +375,7 @@ Useful build options:
 | Option | Purpose |
 | --- | --- |
 | `-m, --model MODEL` | Select a model and its default context budget. |
-| `-f, --fmt FORMAT` | Choose `markdown`, `xml`, or `plain`. |
+| `-f, --fmt FORMAT` | Choose `markdown`, `xml`, `plain`, or `json`. |
 | `-o, --output PATH` | Write the bundle to a file. |
 | `--budget N` | Override the total token budget. |
 | `--only PATTERN...`, `--exclude PATTERN...` | Include or exclude glob patterns. |
@@ -298,8 +391,40 @@ Useful build options:
 | `--skeleton` | Use Python AST outlines. |
 | `--fewshot` | Add examples from `.ctxeng/examples`. |
 | `--trace`, `--snapshot` | Save local diagnostics or a versioned context snapshot. |
+| `--fmt json` | Emit a machine-readable context bundle for CI and integrations. |
 
 The CLI also supports detailed RAG chunk controls, trace paths and IDs, scoring configuration, and cost-summary controls. Use `ctx f --help` for exact defaults and the complete list.
+
+### Shared project configuration
+
+`ctx init` creates `.ctxeng.yaml` with safe, reviewable defaults. The config applies to CLI `build`, `review`, `watch`, and `ci` commands. Explicit CLI values take precedence; configured include/exclude and allow/deny patterns are combined with command-line patterns.
+
+```yaml
+version: 1
+model: claude-sonnet-4
+format: markdown
+budget: null
+max_file_size_kb: 500
+include: []
+exclude:
+  - "**/generated/**"
+allow: []
+deny:
+  - config/production
+guidance: true
+gitignore: true
+redact: true
+import_graph: true
+import_graph_depth: 1
+scoring:
+  keyword: 0.4
+  path: 0.2
+  ast: 0.25
+  git: 0.15
+  semantic: 0.2
+```
+
+Use `--config path/to/settings.yaml` to load a different file. Invalid fields and types produce an error rather than being silently ignored. The library API continues to accept explicit settings through `ContextEngine` and `ContextBuilder`.
 
 ## Proof and benchmark
 

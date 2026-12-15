@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Added `ctx init` to create starter ignore rules and a shared `.ctxeng.yaml` configuration without overwriting existing files.
+- Added `ctx demo`, a network-free demonstration using a temporary sample repository.
+- Added YAML project defaults for model, budget, filters, guidance, redaction, imports, and scoring weights.
+- Added JSON context output for CI and IDE integrations.
+- Added a composite GitHub Action and an opt-in manual pre-commit context hook.
+- Added an optional local MCP server with build, review, and explain tools.
+- Added snapshot content metadata and `ctx diff` for comparing saved context bundles.
+- Expanded optional AST symbol scoring and static local-import expansion to Java, Rust, C/C++, and JS/TS/Go workflows.
+- Added a real-repository benchmark runner comparing ctxeng with path-order and BM25 baselines; the example manifest is a template, not published evidence.
+
 ## [0.1.10] — 2026-12-14
 
 ### Changed

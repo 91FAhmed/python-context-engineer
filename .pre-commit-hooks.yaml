@@ -1,0 +1,9 @@
+- id: ctxeng-review-context
+  name: Build ctxeng review context
+  description: Generate a local context bundle for the current Git changes
+  entry: ctxeng ci "Review the current changes for bugs, regressions, and missing tests" --git-diff --output .ctxeng/review-context.md
+  language: python
+  additional_dependencies: []
+  pass_filenames: false
+  always_run: true
+  stages: [manual]

@@ -15,7 +15,7 @@ from ctxeng.ignore import (
 # File extensions that are likely source code / config (not binary)
 TEXT_EXTENSIONS: set[str] = {
     ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".rs", ".java", ".kt",
-    ".swift", ".c", ".cpp", ".h", ".hpp", ".cs", ".rb", ".php", ".sh",
+    ".swift", ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hxx", ".cs", ".rb", ".php", ".sh",
     ".bash", ".zsh", ".fish", ".sql", ".html", ".css", ".scss", ".less",
     ".yaml", ".yml", ".json", ".toml", ".ini", ".cfg", ".conf", ".env",
     ".md", ".mdx", ".rst", ".txt", ".tf", ".hcl", ".dockerfile",
@@ -127,6 +127,7 @@ def collect_filesystem(
         Path(".ctxeng/snapshots"),
         Path(".ctxeng/examples"),
     }
+    generated_ctxeng_files = {Path(".ctxeng/review-context.md")}
 
     for directory, dirnames, filenames in os.walk(root):
         # Prune generated and VCS directories before walking their contents.
@@ -154,6 +155,14 @@ def collect_filesystem(
         dirnames[:] = kept_dirs
         for filename in sorted(filenames):
             path = directory_path / filename
+            try:
+                relative_path = path.relative_to(root)
+            except ValueError:
+                relative_path = path
+            if relative_path in generated_ctxeng_files:
+                if diagnostics is not None:
+                    diagnostics[relative_path.as_posix()] = "ctxeng-generated review context"
+                continue
             if not _is_text_file(path):
                 if diagnostics is not None:
                     diagnostics[path.relative_to(root).as_posix()] = "unsupported file type"

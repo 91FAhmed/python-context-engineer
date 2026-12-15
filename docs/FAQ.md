@@ -31,10 +31,8 @@ ctxeng build "Your query" --no-redact
 ### What languages are supported?
 
 - **Discovery + keyword/path scoring**: works for many text/code files.
-- **Python-only features**:
-  - import graph expansion
-  - skeleton mode
-- **JS/TS/Go symbols**: supported via optional tree-sitter dependencies:
+- **Python features**: import graph and skeleton mode are available without optional parser dependencies.
+- **JS/TS/Go/Java/Rust/C/C++ symbols**: supported via optional tree-sitter dependencies. Best-effort local import expansion is available for these languages too:
 
 ```bash
 pip install "ctxeng[ast]"

@@ -10,6 +10,7 @@ from ctxeng.costs import estimate_cost, matched_pricing_model
 from ctxeng.fewshot import load_fewshot_examples
 from ctxeng.import_graph import build_import_graph, expand_with_imports
 from ctxeng.models import Context, ContextFile, TokenBudget
+from ctxeng.multilang_import_graph import build_multilang_import_graph
 from ctxeng.optimizer import count_tokens, detect_language, optimize_budget
 from ctxeng.redaction import redact_text
 from ctxeng.retrieval import retrieve_chunks_embeddings, retrieve_chunks_lexical
@@ -362,6 +363,8 @@ class ContextEngine:
         if self.use_import_graph and self.import_graph_depth > 0:
             paths_in_raw = [p for p, _ in raw]
             graph = build_import_graph(self.root, paths_in_raw)
+            for path, targets in build_multilang_import_graph(self.root, paths_in_raw).items():
+                graph[path] = sorted(set(graph.get(path, []) + targets), key=lambda item: item.as_posix())
             context_files = expand_with_imports(
                 context_files,
                 graph,
@@ -495,6 +498,12 @@ class ContextEngine:
             )
             if r.returncode == 0:
                 meta["git_branch"] = r.stdout.strip()
+            commit = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=self.root, capture_output=True, text=True, timeout=2
+            )
+            if commit.returncode == 0:
+                meta["git_commit"] = commit.stdout.strip()
             r2 = subprocess.run(
                 ["git", "log", "-1", "--format=%h %s"],
                 cwd=self.root, capture_output=True, text=True, timeout=2

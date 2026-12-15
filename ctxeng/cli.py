@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -19,11 +20,60 @@ from pathlib import Path
 from ctxeng import __version__
 
 
+def _apply_project_config(args: argparse.Namespace) -> None:
+    """Apply repository defaults while preserving explicitly supplied CLI flags."""
+    if getattr(args, "_project_config_applied", False):
+        return
+    from ctxeng.project_config import load_project_config
+
+    try:
+        config = load_project_config(args.root, getattr(args, "config", None))
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"Error: {error}") from error
+
+    defaults = {
+        "model": "claude-sonnet-4",
+        "fmt": "markdown",
+        "max_size": 500,
+        "guidance": True,
+        "gitignore": True,
+        "redact": True,
+        "import_graph": True,
+        "import_graph_depth": 1,
+        "budget": None,
+    }
+    config_keys = {
+        "model": "model", "fmt": "format", "max_size": "max_file_size_kb",
+        "guidance": "guidance", "gitignore": "gitignore", "redact": "redact",
+        "import_graph": "import_graph", "import_graph_depth": "import_graph_depth",
+        "budget": "budget",
+    }
+    for attr, config_key in config_keys.items():
+        if not hasattr(args, attr):
+            continue
+        current = getattr(args, attr)
+        if current is None:
+            setattr(args, attr, config.get(config_key, defaults[attr]))
+
+    args.only = list(config.get("include", [])) + list(getattr(args, "only", None) or [])
+    args.exclude = list(config.get("exclude", [])) + list(getattr(args, "exclude", None) or [])
+    args.allow = list(config.get("allow", [])) + list(getattr(args, "allow", None) or [])
+    args.deny = list(config.get("deny", [])) + list(getattr(args, "deny", None) or [])
+    if (
+        config.get("scoring")
+        and getattr(args, "config", None)
+        and not getattr(args, "scoring_config", None)
+    ):
+        args.scoring_config = args.config
+    args._project_config_applied = True
+
+
 def _cmd_ci(args: argparse.Namespace) -> None:
     """
     CI-friendly wrapper around `build` that always writes to a file and exits
     non-interactively.
     """
+    _apply_project_config(args)
     from ctxeng import ContextBuilder
     from ctxeng.snapshots import write_snapshot
 
@@ -33,6 +83,10 @@ def _cmd_ci(args: argparse.Namespace) -> None:
         .max_file_size(args.max_size)
         .include_guidance(args.guidance)
     )
+    if args.only:
+        builder = builder.only(*args.only)
+    if args.exclude:
+        builder = builder.exclude(*args.exclude)
     if args.allow:
         builder = builder.allow(*args.allow)
     if args.deny:
@@ -60,6 +114,10 @@ def _cmd_ci(args: argparse.Namespace) -> None:
         builder = builder.scoring_config(args.scoring_config)
     if args.budget:
         builder = builder.with_budget(args.budget)
+    if not args.import_graph:
+        builder = builder.no_import_graph()
+    else:
+        builder = builder.use_import_graph(depth=args.import_graph_depth)
     if args.git_diff:
         builder = builder.from_git_diff(args.git_base)
 
@@ -72,6 +130,7 @@ def _cmd_ci(args: argparse.Namespace) -> None:
         print(f"Error: {e}", file=sys.stderr)
         raise SystemExit(1) from e
     out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(ctx.to_string(args.fmt), encoding="utf-8")
     print(ctx.summary(show_cost=True), file=sys.stderr)
     print(f"Written to: {out_path}", file=sys.stderr)
@@ -81,6 +140,7 @@ def _cmd_ci(args: argparse.Namespace) -> None:
 
 
 def cmd_build(args: argparse.Namespace) -> None:
+    _apply_project_config(args)
     from ctxeng import ContextBuilder
     from ctxeng.snapshots import write_snapshot
 
@@ -230,7 +290,40 @@ def cmd_build(args: argparse.Namespace) -> None:
                 f"  {path}: {', '.join(statuses)}"
                 for path, statuses in sorted(ctx.git_changes.items())
             )
-        explanation = "\n".join(lines)
+        if args.fmt == "json":
+            explanation = json.dumps(
+                {
+                    "schema_version": 1,
+                    "query": query,
+                    "summary": ctx.summary(show_cost=args.show_cost),
+                    "selected_files": [
+                        {
+                            "path": item.path.as_posix(),
+                            "score": item.relevance_score,
+                            "tokens": item.token_count,
+                            "included_as": item.inclusion_reason,
+                            "score_contributions": item.score_reasons,
+                            "git_status": ctx.git_changes.get(item.path.as_posix(), []),
+                        }
+                        for item in ctx.files
+                    ],
+                    "skipped_by_budget": [
+                        {
+                            "path": item.path.as_posix(),
+                            "score": item.relevance_score,
+                            "tokens": item.token_count,
+                            "score_contributions": item.score_reasons,
+                        }
+                        for item in ctx.skipped_files
+                    ],
+                    "excluded_before_ranking": ctx.exclusion_reasons,
+                    "git_changes": ctx.git_changes,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        else:
+            explanation = "\n".join(lines)
         if args.output:
             Path(args.output).write_text(explanation, encoding="utf-8")
             print(f"Explanation written to: {args.output}", file=sys.stderr)
@@ -379,7 +472,110 @@ def cmd_info(args: argparse.Namespace) -> None:
             print(f"  {total:4d}  (in {i:3d}, out {o:3d})  {p}")
 
 
+def cmd_init(args: argparse.Namespace) -> None:
+    """Create safe starter files without overwriting project configuration."""
+    root = Path(args.root).resolve()
+    if not root.is_dir():
+        raise SystemExit(f"Project directory does not exist: {root}")
+
+    starters = {
+        ".ctxengignore": (
+            "# Common generated files and local environments\n"
+            ".venv/\nvenv/\nnode_modules/\ndist/\nbuild/\n"
+            "coverage/\nhtmlcov/\n**/__pycache__/\n"
+            "\n# Common ctxeng output files\n"
+            "context.md\ncontext.json\ncontext.txt\nctxeng-context.md\n"
+            ".ctxeng/review-context.md\n"
+            "\n# Add project-specific paths below.\n"
+        ),
+        ".ctxeng.yaml": (
+            "# Shared defaults for ctx build, review, watch, and ci.\n"
+            "version: 1\n"
+            "model: claude-sonnet-4\n"
+            "format: markdown\n"
+            "budget: null # Set a positive token limit, or leave null for model defaults.\n"
+            "max_file_size_kb: 500\n"
+            "include: []\n"
+            "exclude:\n"
+            "  - '**/generated/**'\n"
+            "allow: []\n"
+            "deny: []\n"
+            "guidance: true\n"
+            "gitignore: true\n"
+            "redact: true\n"
+            "import_graph: true\n"
+            "import_graph_depth: 1\n"
+            "scoring:\n"
+            "  keyword: 0.4\n"
+            "  path: 0.2\n"
+            "  ast: 0.25\n"
+            "  git: 0.15\n"
+            "  semantic: 0.2\n"
+        ),
+    }
+    created = []
+    skipped = []
+    for relative, content in starters.items():
+        target = root / relative
+        if target.exists():
+            skipped.append(relative)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        created.append(relative)
+
+    if created:
+        print("Created:")
+        for item in created:
+            print(f"  {item}")
+    if skipped:
+        print("Kept existing files:")
+        for item in skipped:
+            print(f"  {item}")
+    print("\nTry: ctx f \"Explain the main request flow\"")
+
+
+def cmd_demo(_args: argparse.Namespace) -> None:
+    """Run an isolated, network-free example without touching the project."""
+    from ctxeng.demo import run_demo
+
+    print(run_demo())
+
+
+def cmd_mcp(args: argparse.Namespace) -> None:
+    """Launch the optional local MCP server for the selected repository."""
+    from ctxeng.mcp_server import main as run_mcp_server
+
+    run_mcp_server(args.root)
+
+
+def cmd_diff(args: argparse.Namespace) -> None:
+    """Compare the selected files and content in two saved snapshots."""
+    from ctxeng.snapshots import diff_snapshots
+
+    try:
+        result = diff_snapshots(Path(args.root), args.before, args.after)
+    except (OSError, ValueError, KeyError) as error:
+        raise SystemExit(f"Error: {error}") from error
+    if args.fmt == "json":
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+
+    old = result["before"]
+    new = result["after"]
+    print(f"Context diff: {old.get('snapshot_id')} -> {new.get('snapshot_id')}")
+    print(f"Task: {new.get('query', '')}")
+    print(f"Tokens: {old.get('total_tokens', 0):,} -> {new.get('total_tokens', 0):,} ({result['token_delta']:+,})")
+    print("\nAdded:")
+    print("\n".join(f"  + {path}" for path in result["added"]) or "  (none)")
+    print("\nRemoved:")
+    print("\n".join(f"  - {path}" for path in result["removed"]) or "  (none)")
+    print("\nContent changed:")
+    print("\n".join(f"  * {item['path']}" for item in result["modified"]) or "  (none or old snapshot format)")
+
+
 def cmd_watch(args: argparse.Namespace) -> None:
+    _apply_project_config(args)
     from ctxeng import ContextBuilder
     from ctxeng.watcher import ContextWatcher, WatchConfig
 
@@ -455,7 +651,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="ctxeng",
         description="Build focused, budget-aware context from your codebase.",
-        epilog='Quick start: ctx f "Fix the login bug" | ctx r | ctx why "login flow" | ctx p',
+        epilog='Quick start: ctx demo | ctx init | ctx f "Fix the login bug" | ctx r | ctx why "login flow" | ctx p',
     )
     parser.add_argument("--root", default=".", help="Project root (default: cwd)")
     parser.add_argument("--version", action="version", version=f"ctxeng {__version__}")
@@ -467,11 +663,12 @@ def main() -> None:
         "build", aliases=["f", "fix", "r", "review", "why", "explain", "p", "profile"],
         help="Build context (shortcuts: f, r, why, p)",
     )
+    build_p.add_argument("--config", help="Project config path (default: <root>/.ctxeng.yaml)")
     build_p.add_argument("query", nargs="*", help="What you want the LLM to do")
-    build_p.add_argument("--model", "-m", default="claude-sonnet-4",
+    build_p.add_argument("--model", "-m", default=None,
                          help="Target model (default: claude-sonnet-4)")
-    build_p.add_argument("--fmt", "-f", default="markdown",
-                         choices=["xml", "markdown", "plain"],
+    build_p.add_argument("--fmt", "-f", default=None,
+                         choices=["xml", "markdown", "plain", "json"],
                          help="Output format (default: markdown)")
     build_p.add_argument("--output", "-o", help="Write output to file instead of stdout")
     build_p.add_argument(
@@ -499,7 +696,7 @@ def main() -> None:
     build_p.add_argument(
         "--gitignore",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Respect .gitignore in addition to .ctxengignore (default: on)",
     )
     build_p.add_argument(
@@ -530,7 +727,7 @@ def main() -> None:
     build_p.add_argument(
         "--redact",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Redact secrets and PII before output (default: on)",
     )
     build_p.add_argument(
@@ -590,24 +787,24 @@ def main() -> None:
     )
     build_p.add_argument("--budget", type=int,
                          help="Override token budget total")
-    build_p.add_argument("--max-size", type=int, default=500,
+    build_p.add_argument("--max-size", type=int, default=None,
                          help="Max file size in KB (default: 500)")
     build_p.add_argument(
         "--guidance",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Include relevant project guidance files (default: on)",
     )
     build_p.add_argument(
         "--import-graph",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Expand context using local Python import graph (default: on)",
     )
     build_p.add_argument(
         "--import-graph-depth",
         type=int,
-        default=1,
+        default=None,
         metavar="N",
         help="Import hops when --import-graph is on (default: 1)",
     )
@@ -649,13 +846,27 @@ def main() -> None:
     )
     info_p.set_defaults(func=cmd_info)
 
+    # --- init / demo ---
+    init_p = sub.add_parser("init", aliases=["i"], help="Create starter ignore and project config files")
+    init_p.set_defaults(func=cmd_init)
+    demo_p = sub.add_parser("demo", aliases=["d"], help="Run a network-free demo on a temporary sample repo")
+    demo_p.set_defaults(func=cmd_demo)
+    mcp_p = sub.add_parser("mcp", help="Serve build, review, and explain tools over MCP stdio")
+    mcp_p.set_defaults(func=cmd_mcp)
+    diff_p = sub.add_parser("diff", aliases=["delta"], help="Compare two saved context snapshots")
+    diff_p.add_argument("before", help="Earlier snapshot ID or directory")
+    diff_p.add_argument("after", help="Later snapshot ID or directory")
+    diff_p.add_argument("--fmt", choices=["markdown", "json"], default="markdown")
+    diff_p.set_defaults(func=cmd_diff)
+
     # --- watch ---
     watch_p = sub.add_parser("watch", help="Watch files and auto-rebuild context")
+    watch_p.add_argument("--config", help="Project config path (default: <root>/.ctxeng.yaml)")
     watch_p.add_argument("query", nargs="*", help="What you want the LLM to do")
-    watch_p.add_argument("--model", "-m", default="claude-sonnet-4",
+    watch_p.add_argument("--model", "-m", default=None,
                          help="Target model (default: claude-sonnet-4)")
-    watch_p.add_argument("--fmt", "-f", default="markdown",
-                         choices=["xml", "markdown", "plain"],
+    watch_p.add_argument("--fmt", "-f", default=None,
+                         choices=["xml", "markdown", "plain", "json"],
                          help="Output format (default: markdown)")
     watch_p.add_argument("--output", "-o", help="Write output to file after each rebuild")
     watch_p.add_argument("--only", nargs="+", metavar="PATTERN",
@@ -670,7 +881,7 @@ def main() -> None:
     watch_p.add_argument(
         "--gitignore",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Respect .gitignore in addition to .ctxengignore (default: on)",
     )
     watch_p.add_argument(
@@ -701,7 +912,7 @@ def main() -> None:
     watch_p.add_argument(
         "--redact",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Redact secrets and PII before output (default: on)",
     )
     watch_p.add_argument(
@@ -761,24 +972,24 @@ def main() -> None:
     )
     watch_p.add_argument("--budget", type=int,
                          help="Override token budget total")
-    watch_p.add_argument("--max-size", type=int, default=500,
+    watch_p.add_argument("--max-size", type=int, default=None,
                          help="Max file size in KB (default: 500)")
     watch_p.add_argument(
         "--guidance",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Include relevant project guidance files (default: on)",
     )
     watch_p.add_argument(
         "--import-graph",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Expand context using local Python import graph (default: on)",
     )
     watch_p.add_argument(
         "--import-graph-depth",
         type=int,
-        default=1,
+        default=None,
         metavar="N",
         help="Import hops when --import-graph is on (default: 1)",
     )
@@ -812,24 +1023,25 @@ def main() -> None:
 
     # --- ci ---
     ci_p = sub.add_parser("ci", help="CI-friendly context generation")
+    ci_p.add_argument("--config", help="Project config path (default: <root>/.ctxeng.yaml)")
     ci_p.add_argument("query", nargs="*", help="What you want the LLM to do")
-    ci_p.add_argument("--model", "-m", default="claude-sonnet-4",
+    ci_p.add_argument("--model", "-m", default=None,
                       help="Target model (default: claude-sonnet-4)")
-    ci_p.add_argument("--fmt", "-f", default="markdown",
-                      choices=["xml", "markdown", "plain"],
+    ci_p.add_argument("--fmt", "-f", default=None,
+                      choices=["xml", "markdown", "plain", "json"],
                       help="Output format (default: markdown)")
     ci_p.add_argument("--output", "-o", required=True, help="Write context output to this file")
     ci_p.add_argument("--budget", type=int, help="Override token budget total")
-    ci_p.add_argument("--max-size", type=int, default=500, help="Max file size in KB (default: 500)")
+    ci_p.add_argument("--max-size", type=int, default=None, help="Max file size in KB (default: 500)")
     ci_p.add_argument(
         "--guidance",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Include relevant project guidance files (default: on)",
     )
     ci_p.add_argument("--git-diff", action="store_true", help="Only include git-changed files")
     ci_p.add_argument("--git-base", default="HEAD", help="Git base ref for diff (default: HEAD)")
-    ci_p.add_argument("--gitignore", action=argparse.BooleanOptionalAction, default=True,
+    ci_p.add_argument("--gitignore", action=argparse.BooleanOptionalAction, default=None,
                       help="Respect .gitignore in addition to .ctxengignore (default: on)")
     ci_p.add_argument("--allow", nargs="+", metavar="PATH", help="Allowlist path prefixes")
     ci_p.add_argument("--deny", nargs="+", metavar="PATH", help="Denylist path prefixes")
@@ -839,7 +1051,7 @@ def main() -> None:
     ci_p.add_argument(
         "--redact",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=None,
         help="Redact secrets and PII before output (default: on)",
     )
     ci_p.add_argument("--rag", action="store_true", help="Enable chunk-level retrieval (RAG)")
@@ -859,6 +1071,10 @@ def main() -> None:
     ci_p.set_defaults(func=_cmd_ci)
 
     args = parser.parse_args()
+    if args.command in {
+        "build", "f", "fix", "r", "review", "why", "explain", "p", "profile", "ci", "watch",
+    }:
+        _apply_project_config(args)
     args.func(args)
 
 

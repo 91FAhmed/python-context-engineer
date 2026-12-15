@@ -12,7 +12,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from ctxeng import ContextEngine, TokenBudget
+from ctxeng import ContextEngine, TokenBudget  # noqa: E402, I001
 
 
 SCENARIOS = [

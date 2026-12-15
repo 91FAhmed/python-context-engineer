@@ -58,6 +58,24 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
 
+  selection-benchmark:
+    name: Selection benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ctxeng
+        run: pip install -e .
+      - name: Run fixed selection benchmark
+        run: python benchmarks/run.py --json > selection-benchmark.json
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctxeng-selection-benchmark
+          path: selection-benchmark.json
+
   publish:
     name: Publish to PyPI
     runs-on: ubuntu-latest

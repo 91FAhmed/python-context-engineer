@@ -28,8 +28,8 @@ flowchart TD
   - combines signals into a score in \([0, 1]\)
   - supports optional semantic scoring + multi-language AST symbol overlap
   - supports configurable scoring weights (`.ctxeng/config.json` / `--scoring-config`)
-- **Import graph expansion (Python)**: `ctxeng/import_graph.py`
-  - builds a static import graph among discovered `.py` files
+- **Import graph expansion**: `ctxeng/import_graph.py`, `ctxeng/multilang_import_graph.py`
+  - builds static local import edges for Python, JS/TS, Go, Java, Rust, and C/C++ when paths resolve among discovered files
   - expands context with imported neighbors (with score decay) before budgeting
 - **Chunking + retrieval (RAG)**: `ctxeng/chunking.py`, `ctxeng/retrieval.py`
   - splits files into overlapping chunks
@@ -44,7 +44,8 @@ flowchart TD
 - **Tracing (optional)**: `ctxeng/tracing.py`
   - writes JSONL events under `.ctxeng/traces/` (safe payloads)
 - **Snapshots (optional)**: `ctxeng/snapshots.py`
-  - writes `context.txt` + `manifest.json` under `.ctxeng/snapshots/<id>/`
+  - writes `context.txt`, `context.json`, and `manifest.json` under `.ctxeng/snapshots/<id>/`
+  - `ctx diff` compares saved file sets, content changes, and token totals
 - **Orchestration**: `ctxeng/core.py`
   - `ContextEngine.build()` coordinates the whole pipeline
 - **Fluent API**: `ctxeng/builder.py`
@@ -68,15 +69,15 @@ Each file is scored using a weighted mix of signals, then sorted descending. Sig
 - **Path relevance**: filename + directory names matching query tokens
 - **AST symbol overlap**:
   - Python (built-in)
-  - JS/TS/Go (optional, tree-sitter)
+  - JS/TS/Go/Java/Rust/C/C++ (optional, tree-sitter)
 - **Git recency**: recently changed files get a boost (optional)
 - **Semantic similarity**: optional local embeddings (`sentence-transformers`)
 
 Weights can be customized with `--scoring-config` (or `.ctxeng/config.json`).
 
-### 3) Import graph expansion (optional, Python)
+### 3) Import graph expansion (optional)
 
-If enabled, ctxeng can pull in locally imported Python modules from the discovered set (with score decay). This helps with “function is defined elsewhere” cases.
+If enabled, ctxeng can pull in local modules referenced by Python imports, JS/TS module paths, Go packages, Java imports, Rust modules, and quoted C/C++ includes when those files are in the discovered set. Edges are best-effort static path matches; dynamic imports and complex build aliases may not resolve.
 
 ### 4) RAG chunk retrieval (optional)
 
