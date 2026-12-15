@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ctxeng"
-version = "0.1.10"
+version = "0.1.11"
 description = "Build focused, budget-aware LLM context from your codebase."
 readme = "README.md"
 license = { text = "MIT" }
@@ -99,7 +99,7 @@ Changelog   = "https://github.com/sayeem3051/python-context-engineer/blob/main/C
 packages = ["ctxeng"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/assets/*.mp4"]
+exclude = ["/assets/*.mp4", "/benchmarks/checkouts/**"]
 
 [tool.pytest.ini_options]
 testpaths   = ["tests"]

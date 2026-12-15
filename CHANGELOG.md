@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.11] — 2026-12-15
+
 ### Added
 
 - Added `ctx init` to create starter ignore rules and a shared `.ctxeng.yaml` configuration without overwriting existing files.
