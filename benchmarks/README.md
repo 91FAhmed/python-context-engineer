@@ -74,6 +74,33 @@ broader quality claims. Per-case timing is machine-specific and should not be
 compared as a stable score. The stored run records Python 3.12.10 and Windows 11
 in its environment metadata.
 
+## Ranking experiment: BM25 and exact-token blend
+
+The initial run showed keyword repetition and long documents could crowd out
+implementation files. The current ranker blends normalized, repository-wide
+BM25 with exact-token query coverage (50% each). It tokenizes each
+file once, reuses those counts for both signals, and records scanning/ranking
+stage times. The [follow-up report](results/real_cases_keyword-hybrid.json)
+compares the new ranker against the original run on the same cases and BM25:
+
+| Method | Precision@10 | Recall@10 | MRR |
+| --- | ---: | ---: | ---: |
+| Original ctxeng | 0.14 | 0.65 | 0.2148 |
+| ctxeng keyword blend | 0.16 | 0.725 | 0.2754 |
+| BM25 | 0.16 | 0.70 | 0.3367 |
+
+On this set, the change raises ctxeng's precision, recall, and MRR; BM25 still
+has the higher MRR. The hybrid run averaged 1.88 seconds per build with 419 ms
+in ranking, compared with 1.82 seconds and 372 ms for the original scorer, on
+the recorded Windows/Python 3.12.10 environment. That is about 3.2% more total
+build time and 12.8% more ranking time in these single runs. Repeat on the same
+machine before drawing performance conclusions. Repositories with fewer than
+20 candidate files keep the original keyword scoring; the three synthetic
+regression cases retain their original MRR of 1.0.
+The dataset remains small, manually labeled, and Python-only, so validate this
+change on a larger and independently reviewed set before treating it as a
+general ranking improvement.
+
 The runner verifies the pinned checkout and fails if a labeled file is missing
 or ignored, to help catch stale or invalid labels. Use the
 [example manifest](real_cases.example.json) as a schema template for new cases.

@@ -7,12 +7,19 @@ This doc explains the biggest performance levers in `ctxeng`, what they cost, an
 Most runtime is spent in one of these stages:
 
 - **Discovery**: walking the filesystem + reading files
-- **Scoring**: keyword/path/AST/git signals per file
+- **Scoring**: repository-wide BM25 keyword statistics plus per-file keyword/path/AST/git signals
 - **(Optional) semantic scoring**: embeddings compute + cache IO
 - **(Optional) RAG**: chunking + retrieval over top-ranked candidates
 - **Budgeting**: token counting + truncation decisions
 
 The single best optimization is shrinking the **candidate set** early.
+
+Lexical ranking tokenizes each candidate once to compute document frequencies and
+length-normalized BM25 scores, then blends that score with exact-token coverage.
+The corpus-wide score is used when there are at least 20 candidate files; smaller
+sets retain the original keyword score. On large repositories, use `ctx p` to
+compare ranking time before changing candidate limits or enabling optional
+signals.
 
 ## Fast-start checklist
 

@@ -62,7 +62,16 @@
         "tests/test_cli.py"
       ],
       "tokens": 275032,
-      "seconds": 1.3749
+      "seconds": 1.3539,
+      "stage_timings_ms": {
+        "scanning": 354.42439999860653,
+        "ranking": 224.32929999922635,
+        "import_graph": 0.0006000009307172149,
+        "redaction": 173.73220000081346,
+        "token_counting": 224.21710000708117,
+        "budgeting": 113.09430000073917,
+        "rendered_budget_check": 112.34160000094562
+      }
     },
     {
       "name": "flask-blueprint-error-handler",
@@ -103,7 +112,16 @@
         "tests/test_basic.py"
       ],
       "tokens": 275032,
-      "seconds": 1.1914
+      "seconds": 1.0829,
+      "stage_timings_ms": {
+        "scanning": 346.2054999999964,
+        "ranking": 215.05629999956,
+        "import_graph": 0.0005000001692678779,
+        "redaction": 176.65459999989253,
+        "token_counting": 224.67569999025727,
+        "budgeting": 112.24450000008801,
+        "rendered_budget_check": 114.81619999904069
+      }
     },
     {
       "name": "requests-strip-auth-on-redirect",
@@ -142,7 +160,16 @@
         "tests/test_utils.py"
       ],
       "tokens": 153306,
-      "seconds": 0.6103
+      "seconds": 0.6113,
+      "stage_timings_ms": {
+        "scanning": 121.23199999950884,
+        "ranking": 140.2686999990692,
+        "import_graph": 0.00019999970390927047,
+        "redaction": 100.36100000070292,
+        "token_counting": 130.7738999985304,
+        "budgeting": 65.41110000034678,
+        "rendered_budget_check": 66.54979999984789
+      }
     },
     {
       "name": "requests-query-params-before-fragment",
@@ -181,7 +208,16 @@
         "tests/test_utils.py"
       ],
       "tokens": 153305,
-      "seconds": 0.6941
+      "seconds": 0.6992,
+      "stage_timings_ms": {
+        "scanning": 121.05539999902248,
+        "ranking": 183.07710000044608,
+        "import_graph": 0.00030000046535860747,
+        "redaction": 104.06419999890204,
+        "token_counting": 150.5323000037606,
+        "budgeting": 76.49119999950926,
+        "rendered_budget_check": 75.36230000005162
+      }
     },
     {
       "name": "httpx-sync-follow-redirects",
@@ -220,7 +256,16 @@
         "tests/client/test_headers.py"
       ],
       "tokens": 260203,
-      "seconds": 0.8712
+      "seconds": 0.8429,
+      "stage_timings_ms": {
+        "scanning": 126.94620000002033,
+        "ranking": 214.6786000012071,
+        "import_graph": 0.00030000046535860747,
+        "redaction": 161.27609999966808,
+        "token_counting": 216.29070000017236,
+        "budgeting": 110.18200000034994,
+        "rendered_budget_check": 108.67380000127014
+      }
     },
     {
       "name": "httpx-response-charset-decoding",
@@ -259,7 +304,16 @@
         "tests/test_decoders.py"
       ],
       "tokens": 260205,
-      "seconds": 0.8559
+      "seconds": 0.8277,
+      "stage_timings_ms": {
+        "scanning": 118.54000000130327,
+        "ranking": 212.99159999944095,
+        "import_graph": 0.00030000046535860747,
+        "redaction": 163.9734000000317,
+        "token_counting": 205.13420000861515,
+        "budgeting": 103.66020000037679,
+        "rendered_budget_check": 103.63809999944351
+      }
     },
     {
       "name": "rich-dumb-terminal-dimensions",
@@ -298,7 +352,16 @@
         "rich/table.py"
       ],
       "tokens": 999893,
-      "seconds": 3.9638
+      "seconds": 3.9309,
+      "stage_timings_ms": {
+        "scanning": 677.2445999995398,
+        "ranking": 658.5686999987956,
+        "import_graph": 0.0006999998731771484,
+        "redaction": 678.8121999998111,
+        "token_counting": 1769.1855000011856,
+        "budgeting": 535.8431999993627,
+        "rendered_budget_check": 1252.1694999995816
+      }
     },
     {
       "name": "rich-table-expand-width",
@@ -337,7 +400,16 @@
         "docs/source/protocol.rst"
       ],
       "tokens": 998952,
-      "seconds": 3.8369
+      "seconds": 3.9546,
+      "stage_timings_ms": {
+        "scanning": 673.7355000004754,
+        "ranking": 698.2607999998436,
+        "import_graph": 0.0009000013960758224,
+        "redaction": 639.4048000001931,
+        "token_counting": 1806.4086999802385,
+        "budgeting": 566.7610000000423,
+        "rendered_budget_check": 1256.8654999995488
+      }
     },
     {
       "name": "typer-nested-app-mounting",
@@ -376,7 +448,16 @@
         "docs/tutorial/typer-command.md"
       ],
       "tokens": 406454,
-      "seconds": 2.3601
+      "seconds": 2.4795,
+      "stage_timings_ms": {
+        "scanning": 1105.346999998801,
+        "ranking": 602.2778999995353,
+        "import_graph": 0.0015999994502635673,
+        "redaction": 254.98999999945227,
+        "token_counting": 368.5141999703774,
+        "budgeting": 197.87480000013602,
+        "rendered_budget_check": 175.71569999927306
+      }
     },
     {
       "name": "typer-rich-help-rendering",
@@ -415,7 +496,16 @@
         "typer/_click/core.py"
       ],
       "tokens": 406453,
-      "seconds": 2.4084
+      "seconds": 2.4574,
+      "stage_timings_ms": {
+        "scanning": 1174.9700999989727,
+        "ranking": 568.0754999993951,
+        "import_graph": 0.0005000001692678779,
+        "redaction": 255.42289999975765,
+        "token_counting": 322.01339999664924,
+        "budgeting": 157.88880000036443,
+        "rendered_budget_check": 167.91160000138916
+      }
     }
   ]
 }

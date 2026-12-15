@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import math
 import os
 import re
 import subprocess
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
@@ -13,6 +15,13 @@ from pathlib import Path
 from ctxeng.multilang_ast import extract_symbols
 from ctxeng.scoring_config import ScoringWeights
 from ctxeng.semantic import compute_semantic_scores
+
+_KEYWORD_BM25_BLEND = 0.5
+_KEYWORD_BM25_MIN_FILES = 20
+_KEYWORD_STOPWORDS = {
+    "the", "a", "an", "in", "on", "at", "to", "for", "of", "and", "or", "is", "it",
+    "my", "me", "how", "what", "why", "can", "do", "i", "with", "from", "this", "that",
+}
 
 
 def score_file(
@@ -63,6 +72,7 @@ def score_file_details(
     root: Path,
     *,
     semantic_score: float | None = None,
+    keyword_score: float | None = None,
     weights: ScoringWeights | None = None,
     use_git: bool = True,
     git_score: float | None = None,
@@ -70,7 +80,11 @@ def score_file_details(
     """Return each scoring signal's weighted contribution to a file's score."""
     w = (weights or ScoringWeights()).normalized_base()
     signals: list[tuple[str, float, float]] = [
-        ("keyword", _keyword_score(content, query), w.keyword),
+        (
+            "keyword",
+            keyword_score if keyword_score is not None else _keyword_score(content, query),
+            w.keyword,
+        ),
         ("path", _path_score(path, query), w.path),
     ]
 
@@ -121,12 +135,9 @@ def _keyword_score(content: str, query: str) -> float:
     if not query:
         return 0.5
     # Extract meaningful tokens from query (ignore stopwords)
-    stopwords = {"the", "a", "an", "in", "on", "at", "to", "for", "of",
-                 "and", "or", "is", "it", "my", "me", "how", "what", "why",
-                 "can", "do", "i", "with", "from", "this", "that"}
     tokens = [
         t.lower() for t in re.findall(r'\b\w{3,}\b', query)
-        if t.lower() not in stopwords
+        if t.lower() not in _KEYWORD_STOPWORDS
     ]
     if not tokens:
         return 0.5
@@ -226,6 +237,14 @@ def rank_files(
     semantic_scores: dict[Path, float] = {}
     if use_semantic and files and query:
         semantic_scores = compute_semantic_scores(files, query, model_name=semantic_model, root=root)
+    corpus_keyword_scores = _corpus_keyword_scores(files, query)
+    keyword_scores: dict[Path, float] = {}
+    for path, _content in files:
+        bm25_score, coverage_score = corpus_keyword_scores[path]
+        keyword_scores[path] = (
+            _KEYWORD_BM25_BLEND * bm25_score
+            + (1.0 - _KEYWORD_BM25_BLEND) * coverage_score
+        )
     git_scores = _git_recency_scores([path for path, _ in files], root) if use_git and files else None
 
     def _score_one(pc: tuple[Path, str]) -> tuple[Path, str, float]:
@@ -237,6 +256,7 @@ def rank_files(
             query,
             root,
             semantic_score=sem,
+            keyword_score=keyword_scores.get(path, 0.0),
             weights=weights,
             use_git=use_git and git_scores is not None,
             git_score=git_scores.get(path) if git_scores is not None else None,
@@ -253,6 +273,79 @@ def rank_files(
     else:
         scored = [_score_one(pc) for pc in files]
     return sorted(scored, key=lambda x: x[2], reverse=True)
+
+
+def _corpus_keyword_scores(
+    files: list[tuple[Path, str]], query: str
+) -> dict[Path, tuple[float, float]]:
+    """Compute normalized BM25 and exact-token coverage scores for a repository."""
+    query_terms = re.findall(r"\b\w{2,}\b", query.casefold())
+    if not files:
+        return {}
+    coverage_terms = [
+        term for term in re.findall(r"\b\w{3,}\b", query.casefold())
+        if term not in _KEYWORD_STOPWORDS
+    ]
+    if not coverage_terms or len(files) < _KEYWORD_BM25_MIN_FILES:
+        legacy_scores: dict[Path, tuple[float, float]] = {}
+        for path, content in files:
+            score = _keyword_score(content, query)
+            legacy_scores[path] = (score, score)
+        return legacy_scores
+
+    document_frequency: dict[str, int] = {}
+    term_counts: list[Counter[str]] = []
+    document_lengths: list[int] = []
+    coverage_scores: list[float] = []
+    for path, content in files:
+        content_tokens = re.findall(r"\b\w{2,}\b", content.casefold())
+        path_tokens = re.findall(r"\b\w{2,}\b", path.as_posix().casefold())
+        content_counts = Counter(content_tokens)
+        hits = sum(term in content_counts for term in coverage_terms)
+        frequency_bonus = min(
+            0.3,
+            sum(content_counts.get(term, 0) for term in coverage_terms)
+            / (len(coverage_terms) * 20),
+        )
+        coverage_scores.append(min(1.0, hits / len(coverage_terms) + frequency_bonus))
+        content_counts.update(path_tokens)
+        term_counts.append(content_counts)
+        document_lengths.append(len(content_tokens) + len(path_tokens))
+        for term in content_counts:
+            document_frequency[term] = document_frequency.get(term, 0) + 1
+    average_length = sum(document_lengths) / len(document_lengths) or 1.0
+
+    unique_query_terms = set(query_terms)
+    idf_scores = {
+        term: max(
+            0.0,
+            math.log1p(
+                (len(files) - document_frequency[term] + 0.5)
+                / (document_frequency[term] + 0.5)
+            ),
+        )
+        for term in unique_query_terms
+        if term in document_frequency
+    }
+    raw_scores: list[float] = []
+    for counts, document_length in zip(term_counts, document_lengths, strict=True):
+        score = 0.0
+        for term, idf in idf_scores.items():
+            frequency = counts.get(term, 0)
+            if not frequency:
+                continue
+            denominator = frequency + 1.2 * (0.25 + 0.75 * document_length / average_length)
+            score += idf * frequency * 2.2 / denominator
+        raw_scores.append(score)
+
+    maximum = max(raw_scores, default=0.0)
+    normalized_scores = [score / maximum if maximum > 0 else 0.0 for score in raw_scores]
+    return {
+        path: (bm25_score, coverage_score)
+        for (path, _content), bm25_score, coverage_score in zip(
+            files, normalized_scores, coverage_scores, strict=True
+        )
+    }
 
 
 def _git_recency_scores(paths: list[Path], root: Path) -> dict[Path, float] | None:

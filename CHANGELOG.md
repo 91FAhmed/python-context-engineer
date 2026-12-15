@@ -15,6 +15,10 @@
 - Added a real-repository benchmark runner comparing ctxeng with path-order and BM25 baselines; the example manifest is a template, not published evidence.
 - Added an initial ten-task benchmark across five pinned Python repositories, with per-task results and documented limitations.
 
+### Changed
+
+- Blended corpus-aware BM25 with exact-token coverage in lexical ranking for repositories with at least 20 candidate files; smaller sets retain the previous keyword score.
+
 ## [0.1.10] — 2026-12-14
 
 ### Changed

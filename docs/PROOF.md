@@ -105,10 +105,14 @@ reported per run rather than fixed in the baseline.
 The first checked-in real-repository study covers ten manually reviewed tasks
 across five pinned Python projects: Flask, Requests, HTTPX, Rich, and Typer. It
 compares ctxeng with path-order and BM25 at K=10. In this small dataset, ctxeng
-beats path order, while BM25 is slightly ahead of ctxeng. The files and labels,
-reproduction commands, and per-task output are published in the
-[benchmark guide](../benchmarks/README.md), [manifest](../benchmarks/real_cases.json),
-and [initial results](../benchmarks/results/real_cases_initial.json).
+beats path order, while BM25 is slightly ahead of ctxeng on MRR. A follow-up
+ranker experiment blends normalized corpus BM25 with exact-token coverage; on
+the same ten cases, ctxeng's precision@10 increased from 0.14 to 0.16, recall@10
+from 0.65 to 0.725, and MRR from 0.2148 to 0.2754. BM25 still has the highest
+MRR at 0.3367. The files and labels, reproduction commands, and per-task output
+are published in the [benchmark guide](../benchmarks/README.md),
+[manifest](../benchmarks/real_cases.json), [original results](../benchmarks/results/real_cases_initial.json),
+and [ranker experiment](../benchmarks/results/real_cases_keyword-hybrid.json).
 
 Treat these numbers as an early diagnostic, not a general quality claim. The
 tasks and labels were manually written by the project maintainer, the dataset is

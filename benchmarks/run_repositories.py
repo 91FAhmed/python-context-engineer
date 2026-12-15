@@ -134,6 +134,7 @@ def run_case(case: dict[str, Any], manifest_dir: Path, top_k: int) -> dict[str, 
         "ctxeng_selected": ctx_ranked[:top_k],
         "tokens": context.total_tokens,
         "seconds": round(elapsed, 4),
+        "stage_timings_ms": context.timings_ms,
     }
 
 

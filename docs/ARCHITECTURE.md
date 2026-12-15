@@ -65,7 +65,7 @@ Discovery chooses the candidate set:
 
 Each file is scored using a weighted mix of signals, then sorted descending. Signals include:
 
-- **Keyword overlap**: query token overlap with content
+- **Lexical relevance**: blends exact-token coverage with normalized BM25 at 50% each when at least 20 candidate files are scanned; BM25 accounts for rare terms and document length
 - **Path relevance**: filename + directory names matching query tokens
 - **AST symbol overlap**:
   - Python (built-in)

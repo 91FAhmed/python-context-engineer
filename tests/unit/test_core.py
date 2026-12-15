@@ -89,6 +89,41 @@ def test_keyword_score_no_match():
     assert score < 0.5
 
 
+def test_rank_files_weights_rare_terms_across_repository():
+    from ctxeng.scorer import rank_files
+
+    files = [
+        (Path("src/handler.md"), "redirect authorization"),
+        (Path("docs/history.md"), "redirect " * 500),
+        *[
+            (Path(f"docs/unrelated-{index}.md"), "unrelated documentation")
+            for index in range(18)
+        ],
+    ]
+    details = {}
+    ranked = rank_files(
+        files,
+        "redirect authorization",
+        Path("."),
+        use_git=False,
+        score_details=details,
+    )
+
+    assert ranked[0][0] == Path("src/handler.md")
+    assert details[Path("src/handler.md")]["keyword"] > details[Path("docs/history.md")]["keyword"]
+
+
+def test_small_repository_keeps_legacy_keyword_coverage():
+    from ctxeng.scorer import _corpus_keyword_scores, _keyword_score
+
+    files = [(Path("src/session.py"), "refresh the current session token safely")]
+    scores = _corpus_keyword_scores(files, "refresh session token")
+
+    assert scores[Path("src/session.py")] == pytest.approx(
+        (_keyword_score(files[0][1], "refresh session token"),) * 2
+    )
+
+
 def test_path_score_match():
     from ctxeng.scorer import _path_score
     score = _path_score(Path("src/auth/login.py"), "authentication login")
