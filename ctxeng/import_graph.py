@@ -239,20 +239,34 @@ def expand_with_imports(
     def norm(p: Path) -> Path:
         return _normalize_path(root, p)
 
-    by_path: dict[str, ContextFile] = {}
+    seen_paths: set[str] = set()
+    non_chunk_by_path: dict[str, ContextFile] = {}
+    chunk_by_key: dict[tuple[str, str], ContextFile] = {}
+    wave_by_path: dict[str, ContextFile] = {}
+
     for cf in relevant_files:
         k = norm(cf.path).as_posix()
-        if k not in by_path or cf.relevance_score > by_path[k].relevance_score:
-            by_path[k] = cf
+        seen_paths.add(k)
+        is_chunk = "chunk_retrieval" in cf.score_reasons or cf.content.startswith("# [ctxeng:chunk ")
+        if is_chunk:
+            ck = (k, cf.content)
+            if ck not in chunk_by_key or cf.relevance_score > chunk_by_key[ck].relevance_score:
+                chunk_by_key[ck] = cf
+        elif k not in non_chunk_by_path or cf.relevance_score > non_chunk_by_path[k].relevance_score:
+            non_chunk_by_path[k] = cf
 
-    wave = list(by_path.values())
+        if k not in wave_by_path or cf.relevance_score > wave_by_path[k].relevance_score:
+            wave_by_path[k] = cf
+
+    added_imports: list[ContextFile] = []
+    wave = list(wave_by_path.values())
     for _ in range(max_depth):
         next_wave: list[ContextFile] = []
         for cf in wave:
             key = norm(cf.path)
             for imp in import_graph.get(key, []):
                 ik = norm(imp).as_posix()
-                if ik in by_path:
+                if ik in seen_paths:
                     continue
                 new_score = cf.relevance_score * score_decay
                 try:
@@ -267,9 +281,12 @@ def expand_with_imports(
                     relevance_score=new_score,
                     language=detect_language(imp),
                     inclusion_reason="import_graph",
+                    score_reasons={"import_graph": new_score},
                 )
-                by_path[ik] = new_cf
+                seen_paths.add(ik)
+                added_imports.append(new_cf)
                 next_wave.append(new_cf)
         wave = next_wave
 
-    return sorted(by_path.values(), key=lambda f: f.relevance_score, reverse=True)
+    merged = list(non_chunk_by_path.values()) + list(chunk_by_key.values()) + added_imports
+    return sorted(merged, key=lambda f: f.relevance_score, reverse=True)
