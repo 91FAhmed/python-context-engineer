@@ -98,7 +98,7 @@ def optimize_budget(
         if tokens <= remaining:
             remaining -= tokens
             included.append(f)
-        elif remaining > 200:
+        elif remaining > 200 or (not included and remaining > 50):
             # Try smart truncation: keep head + tail
             f = _smart_truncate(f, remaining, model, timings_ms)
             included.append(f)
@@ -109,6 +109,29 @@ def optimize_budget(
     return included, skipped
 
 
+def _truncate_text_prefix(
+    text: str,
+    max_tokens: int,
+    model: str,
+    timings_ms: dict[str, float] | None = None,
+    *,
+    suffix: str = "",
+) -> str:
+    """Return the longest prefix of `text` such that `prefix + suffix` fits in `max_tokens`."""
+    if not text or max_tokens <= 0:
+        return ""
+    lo, hi = 0, len(text)
+    best = 0
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if count_tokens(text[:mid] + suffix, model, timings_ms=timings_ms) <= max_tokens:
+            best = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return text[:best]
+
+
 def _smart_truncate(
     f: ContextFile, max_tokens: int, model: str,
     timings_ms: dict[str, float] | None = None,
@@ -117,33 +140,74 @@ def _smart_truncate(
     Truncate a file to fit within max_tokens, keeping the most valuable parts.
 
     Strategy:
-      - Always keep the first 40% (imports, class defs, docstrings)
+      - Aim to keep up to the first 40% (imports, class defs, docstrings)
       - Fill remaining budget with lines from the end (recent changes tend to be relevant)
+      - If the initial 40% head still exceeds max_tokens, trim head from the bottom to fit
     """
+    import copy
+
+    separator = "\n\n# ... [ctxeng: truncated for token budget] ...\n\n"
+    if max_tokens <= 0:
+        result = copy.copy(f)
+        result.content = ""
+        result.token_count = 0
+        result.is_truncated = True
+        return result
+
     lines = f.content.splitlines()
+    if not lines:
+        result = copy.copy(f)
+        result.content = ""
+        result.token_count = count_tokens("", model, timings_ms=timings_ms)
+        result.is_truncated = True
+        return result
+
+    sep_tokens = count_tokens(separator, model, timings_ms=timings_ms)
+    if max_tokens <= sep_tokens:
+        prefix = _truncate_text_prefix(f.content, max_tokens, model, timings_ms)
+        result = copy.copy(f)
+        result.content = prefix
+        result.token_count = count_tokens(prefix, model, timings_ms=timings_ms)
+        result.is_truncated = True
+        return result
+
     head_lines = lines[: max(1, len(lines) * 2 // 5)]
-    tail_lines = lines[len(lines) * 3 // 5 :]
+    tail_lines = lines[max(len(head_lines), len(lines) * 3 // 5) :]
 
     head = "\n".join(head_lines)
-    tail = "\n".join(tail_lines)
-    separator = "\n\n# ... [ctxeng: truncated for token budget] ...\n\n"
+    if count_tokens(head + separator, model, timings_ms=timings_ms) <= max_tokens:
+        best_tail = ""
+        if tail_lines:
+            lo, hi = 0, len(tail_lines)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                candidate = "\n".join(tail_lines[mid:])
+                if count_tokens(head + separator + candidate, model, timings_ms=timings_ms) <= max_tokens:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            if lo < len(tail_lines):
+                best_tail = "\n".join(tail_lines[lo:])
+        truncated_content = head + separator + best_tail if best_tail else head + separator
+    else:
+        lo, hi = 1, len(head_lines)
+        best_k = 0
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            candidate = "\n".join(head_lines[:mid]) + separator
+            if count_tokens(candidate, model, timings_ms=timings_ms) <= max_tokens:
+                best_k = mid
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        if best_k > 0:
+            truncated_content = "\n".join(head_lines[:best_k]) + separator
+        else:
+            prefix = _truncate_text_prefix(
+                head_lines[0], max_tokens, model, timings_ms, suffix=separator
+            )
+            truncated_content = prefix + separator
 
-    head_tokens = count_tokens(head, model, timings_ms=timings_ms)
-    sep_tokens = count_tokens(separator, model, timings_ms=timings_ms)
-    tail_budget = max_tokens - head_tokens - sep_tokens
-
-    # Trim tail from the top if needed (ensure progress even for short tails)
-    while tail and count_tokens(tail, model, timings_ms=timings_ms) > tail_budget:
-        if len(tail_lines) <= 1:
-            tail_lines = []
-            tail = ""
-            break
-        cut = max(1, len(tail_lines) // 4)
-        tail_lines = tail_lines[cut:]
-        tail = "\n".join(tail_lines)
-
-    truncated_content = head + separator + tail if tail else head + separator
-    import copy
     result = copy.copy(f)
     result.content = truncated_content
     result.token_count = count_tokens(truncated_content, model, timings_ms=timings_ms)
