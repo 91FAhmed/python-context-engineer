@@ -11,7 +11,7 @@ from ctxeng.fewshot import load_fewshot_examples
 from ctxeng.import_graph import build_import_graph, expand_with_imports
 from ctxeng.models import Context, ContextFile, TokenBudget
 from ctxeng.multilang_import_graph import build_multilang_import_graph
-from ctxeng.optimizer import count_tokens, detect_language, optimize_budget
+from ctxeng.optimizer import _smart_truncate, count_tokens, detect_language, optimize_budget
 from ctxeng.redaction import redact_text
 from ctxeng.retrieval import retrieve_chunks_embeddings, retrieve_chunks_lexical
 from ctxeng.scorer import rank_files
@@ -447,11 +447,26 @@ class ContextEngine:
         )
 
         # Count the actual serialized context, including tags, index, metadata,
-        # and examples. Drop the lowest ranked files until it fits.
+        # and examples. Re-truncate the trailing file if wrapper overhead pushed
+        # it slightly over budget, or drop the lowest ranked files until it fits.
         available_tokens = self.budget.available
         stage_started = time.perf_counter()
         rendered_tokens = count_tokens(ctx.to_string(fmt), self.model, timings_ms=timings_ms) + system_tokens
         while rendered_tokens > available_tokens and ctx.files:
+            excess = rendered_tokens - available_tokens
+            last = ctx.files[-1]
+            min_kept_tokens = 32 if len(ctx.files) == 1 else 64
+            target_tokens = last.token_count - excess
+            if target_tokens >= min_kept_tokens:
+                orig = _find_original_file(last, context_files)
+                shrunk = _smart_truncate(orig, target_tokens, self.model, timings_ms)
+                if shrunk.token_count < last.token_count:
+                    ctx.files[-1] = shrunk
+                    rendered_tokens = (
+                        count_tokens(ctx.to_string(fmt), self.model, timings_ms=timings_ms)
+                        + system_tokens
+                    )
+                    continue
             skipped.append(ctx.files.pop())
             rendered_tokens = count_tokens(ctx.to_string(fmt), self.model, timings_ms=timings_ms) + system_tokens
         timings_ms["rendered_budget_check"] = (time.perf_counter() - stage_started) * 1000
@@ -528,3 +543,20 @@ class ContextEngine:
         except Exception:
             pass
         return meta
+
+
+def _find_original_file(item: ContextFile, originals: list[ContextFile]) -> ContextFile:
+    """Return the pre-truncation ContextFile matching `item`, or `item` itself."""
+    if not item.is_truncated:
+        return item
+    head_prefix = item.content.split("\n\n# ... [ctxeng: truncated for token budget] ...\n\n", 1)[0]
+    for candidate in originals:
+        if (
+            candidate.path == item.path
+            and candidate.relevance_score == item.relevance_score
+            and candidate.inclusion_reason == item.inclusion_reason
+            and candidate.score_reasons == item.score_reasons
+            and (not head_prefix or candidate.content.startswith(head_prefix))
+        ):
+            return candidate
+    return item
