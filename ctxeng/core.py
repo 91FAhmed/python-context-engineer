@@ -352,13 +352,6 @@ class ContextEngine:
         ]
         context_files = guidance_context_files + context_files
 
-        # 3b. Optional skeleton mode (Python only): replace full body with AST outline
-        if self.skeleton:
-            for f in context_files:
-                if (f.language or "").lower() == "python" or f.path.suffix.lower() == ".py":
-                    sk = python_skeleton(f.content)
-                    f.content = sk.text
-
         stage_started = time.perf_counter()
         if self.use_import_graph and self.import_graph_depth > 0:
             paths_in_raw = [p for p, _ in raw]
@@ -372,6 +365,13 @@ class ContextEngine:
                 max_depth=self.import_graph_depth,
             )
         timings_ms["import_graph"] = (time.perf_counter() - stage_started) * 1000
+
+        # 3b. Optional skeleton mode (Python only): replace full body with AST outline
+        if self.skeleton:
+            for f in context_files:
+                if (f.language or "").lower() == "python" or f.path.suffix.lower() == ".py":
+                    sk = python_skeleton(f.content)
+                    f.content = sk.text
 
         # 4. Redact sensitive info before budgeting/output
         stage_started = time.perf_counter()
