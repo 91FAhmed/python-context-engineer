@@ -4,7 +4,7 @@
 give an LLM the relevant code without manually finding and pasting files. It
 does not call an LLM when it scans, ranks, explains, or formats context.
 
-See the [narrated, captioned walkthrough](../assets/ctxeng-walkthrough-v2.mp4) for the end-to-end
+See the [narrated, captioned walkthrough](https://github.com/Sayeem3051/python-context-engineer/raw/refs/heads/main/assets/ctxeng-walkthrough-v2.mp4) for the end-to-end
 workflow and the benchmark scope note.
 
 ## Try the workflow
@@ -80,9 +80,9 @@ python benchmarks/run.py --json
 The runner creates three temporary sample repositories, disables Git recency,
 semantic embeddings, and import expansion, and makes no network or model calls.
 Each scenario declares its task and expected relevant paths in
-[`../benchmarks/run.py`](../benchmarks/run.py). The JSON output includes selected
+[`benchmarks/run.py`](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/run.py). The JSON output includes selected
 paths, token estimates, runtime, and stage timings. The stable selection-only
-summary is recorded in [`../benchmarks/baseline.json`](../benchmarks/baseline.json).
+summary is recorded in [`benchmarks/baseline.json`](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/baseline.json).
 
 ### Current baseline
 
@@ -110,9 +110,9 @@ ranker experiment blends normalized corpus BM25 with exact-token coverage; on
 the same ten cases, ctxeng's precision@10 increased from 0.14 to 0.16, recall@10
 from 0.65 to 0.725, and MRR from 0.2148 to 0.2754. BM25 still has the highest
 MRR at 0.3367. The files and labels, reproduction commands, and per-task output
-are published in the [benchmark guide](../benchmarks/README.md),
-[manifest](../benchmarks/real_cases.json), [original results](../benchmarks/results/real_cases_initial.json),
-and [ranker experiment](../benchmarks/results/real_cases_keyword-hybrid.json).
+are published in the [benchmark guide](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/README.md),
+[manifest](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/real_cases.json), [original results](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/results/real_cases_initial.json),
+and [ranker experiment](https://github.com/Sayeem3051/python-context-engineer/blob/main/benchmarks/results/real_cases_keyword-hybrid.json).
 
 Treat these numbers as an early diagnostic, not a general quality claim. The
 tasks and labels were manually written by the project maintainer, the dataset is

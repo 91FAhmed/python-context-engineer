@@ -1,0 +1,78 @@
+site_name: ctxeng documentation
+site_description: Guides and reference for building focused, reviewable LLM context from codebases.
+site_url: https://sayeem3051.github.io/python-context-engineer/
+repo_url: https://github.com/Sayeem3051/python-context-engineer
+repo_name: Sayeem3051/python-context-engineer
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  features:
+    - content.code.copy
+    - content.action.edit
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - search.share
+    - toc.follow
+  palette:
+    - media: '(prefers-color-scheme: light)'
+      scheme: default
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: '(prefers-color-scheme: dark)'
+      scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Installation and first build: getting-started.md
+      - Everyday workflows: workflows.md
+  - Guides:
+      - Configuration and ignore rules: configuration.md
+      - RAG and retrieval: rag.md
+      - Integrations: integrations.md
+      - Security and privacy: security.md
+  - Reference:
+      - CLI reference: cli.md
+      - Python API: python-api.md
+      - FAQ: FAQ.md
+  - How it works:
+      - Architecture: ARCHITECTURE.md
+      - Performance: PERFORMANCE.md
+      - Proof and benchmarks: PROOF.md
+  - Contributing: contributing.md
+
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    not_found: warn
+    unrecognized_links: warn

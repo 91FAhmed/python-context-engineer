@@ -4,6 +4,8 @@
 
 `ctxeng` is a local-first Python library and CLI. Give it a development task and it scans your repository, ranks relevant files, explains what it selected, and formats a bundle to fit a token budget. Use it for debugging, implementation, code review, and understanding unfamiliar projects.
 
+Start with the [searchable ctxeng documentation site](https://sayeem3051.github.io/python-context-engineer/) for setup guides, workflows, CLI commands, and the Python API.
+
 <p align="center">
   <a href="https://pypi.org/project/ctxeng/"><img src="https://img.shields.io/pypi/v/ctxeng?label=PyPI" alt="PyPI version"></a>
   <a href="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml"><img src="https://github.com/sayeem3051/python-context-engineer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -457,6 +459,7 @@ From a checkout, `python examples/demo.py` runs the real CLI on a temporary repo
 
 ## Documentation
 
+- **[Search the ctxeng documentation](https://sayeem3051.github.io/python-context-engineer/)** — getting started, guides, CLI and API reference.
 - [Proof, daily workflow, and benchmark details](docs/PROOF.md)
 - [Architecture and Python API](docs/ARCHITECTURE.md)
 - [Performance and profiling](docs/PERFORMANCE.md)
