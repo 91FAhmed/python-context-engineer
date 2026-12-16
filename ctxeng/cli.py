@@ -1043,6 +1043,18 @@ def main() -> None:
     ci_p.add_argument("--git-base", default="HEAD", help="Git base ref for diff (default: HEAD)")
     ci_p.add_argument("--gitignore", action=argparse.BooleanOptionalAction, default=None,
                       help="Respect .gitignore in addition to .ctxengignore (default: on)")
+    ci_p.add_argument(
+        "--import-graph",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Expand context with locally imported files (default: on)",
+    )
+    ci_p.add_argument(
+        "--import-graph-depth",
+        type=int,
+        default=None,
+        help="Maximum local import hops (default: 1)",
+    )
     ci_p.add_argument("--allow", nargs="+", metavar="PATH", help="Allowlist path prefixes")
     ci_p.add_argument("--deny", nargs="+", metavar="PATH", help="Denylist path prefixes")
     ci_p.add_argument("--trace", action="store_true", help="Write JSONL trace under .ctxeng/traces/")

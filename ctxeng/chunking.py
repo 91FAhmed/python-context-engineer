@@ -58,6 +58,8 @@ def chunk_text(
         raise ValueError("max_lines must be > 0")
     if overlap < 0:
         raise ValueError("overlap must be >= 0")
+    # Preserve forward progress even when callers request overlap >= chunk size.
+    overlap = min(overlap, max_lines - 1)
 
     lines = text.splitlines()
     if not lines:

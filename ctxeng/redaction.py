@@ -67,12 +67,15 @@ def redact_text(
             ("secret", "aws_access_key_id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
             ("secret", "github_token", re.compile(r"\bgh[pous]_[A-Za-z0-9]{36,}\b")),
             ("secret", "slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
-            # Generic assignments: key=..., token: ...
-            ("secret", "api_key_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\b\s*[:=]\s*([\"']?)([^\"'\n\r]{8,})\2")),
+            # Generic credential assignments. Passwords are often short in
+            # fixtures and local config, so redact any non-empty password value;
+            # other generic credentials retain the higher confidence threshold.
+            ("secret", "password_assignment", re.compile(r"(?im)\b([\w-]*(?:password|passwd|passphrase))\b\s*[:=]\s*([\"']?)([^\"'\n\r]+?)\2(?=[ \t]*(?:[,;}#].*)?$)")),
+            ("secret", "api_key_assignment", re.compile(r"(?i)\b(api[_-]?key|secret|token)\b\s*[:=]\s*([\"']?)([^\"'\n\r]{8,})\2")),
         ]
 
         for kind, label, pat in rules:
-            if label == "api_key_assignment":
+            if label in {"api_key_assignment", "password_assignment"}:
                 def repl(m: re.Match[str], _label: str = label) -> str:
                     key = m.group(1)
                     quote = m.group(2) or ""

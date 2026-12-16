@@ -158,6 +158,40 @@ def test_cli_build_and_explain_emit_machine_readable_json(
     assert explanation["selected_files"][0]["path"] == "src/auth.py"
 
 
+@pytest.mark.parametrize("graph_args", [[], ["--no-import-graph"], ["--import-graph-depth", "2"]])
+def test_ci_command_builds_context_with_import_graph_options(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, graph_args: list[str]
+) -> None:
+    source = tmp_path / "src" / "main.py"
+    source.parent.mkdir()
+    source.write_text("def run():\n    return True\n", encoding="utf-8")
+    output = tmp_path / "ci-context.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ctx",
+            "--root",
+            str(tmp_path),
+            "ci",
+            "Build CI context",
+            "--output",
+            str(output),
+            "--fmt",
+            "json",
+            "--budget",
+            "5000",
+            *graph_args,
+        ],
+    )
+    main()
+
+    result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["query"] == "Build CI context"
+    assert result["files"][0]["path"] == "src/main.py"
+
+
 def test_context_json_includes_files_budget_and_exclusions() -> None:
     context = Context(
         query="fix auth",

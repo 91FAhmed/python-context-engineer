@@ -1,13 +1,17 @@
 import json
 import re
-import tempfile
 from pathlib import Path
 
 import pytest
 
 
 def test_ignore_parsers_and_combined_spec(tmp_path: Path):
-    from ctxeng.ignore import combined_ignore_spec, is_ctxengignored, parse_ctxengignore, parse_gitignore
+    from ctxeng.ignore import (
+        combined_ignore_spec,
+        is_ctxengignored,
+        parse_ctxengignore,
+        parse_gitignore,
+    )
 
     (tmp_path / ".gitignore").write_text(
         "\n".join(
@@ -102,6 +106,31 @@ def test_sources_collect_filesystem_diagnostics_and_patterns(tmp_path: Path):
     assert diagnostics["unsupported.bin"] == "unsupported file type"
     assert diagnostics["node_modules"] == "built-in generated/dependency directory"
     assert diagnostics[".ctxeng/traces"] == "ctxeng-generated directory"
+
+
+def test_sources_globs_match_zero_or_more_nested_directories(tmp_path: Path):
+    from ctxeng.sources import collect_filesystem
+
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "main.py").write_text("main = True\n", encoding="utf-8")
+    nested = tmp_path / "backend" / "api"
+    nested.mkdir()
+    (nested / "routes.py").write_text("routes = True\n", encoding="utf-8")
+    (tmp_path / "test_api.py").write_text("test = True\n", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("notes\n", encoding="utf-8")
+
+    files = dict(
+        collect_filesystem(
+            tmp_path,
+            include_patterns=["backend/**/*.py", "test_*.py"],
+        )
+    )
+
+    assert set(files) == {
+        Path("backend/main.py"),
+        Path("backend/api/routes.py"),
+        Path("test_api.py"),
+    }
 
 
 def test_sources_collect_explicit_reports_exclusions(tmp_path: Path):
@@ -219,6 +248,8 @@ def test_redaction_masks_common_secrets_and_pii():
     text = """
 API_KEY="supersecretvalue123"
 password: hunter2hunter2
+PASSWORD = "hunter2"
+DB_PASSWORD = "db-secret"
 contact: test@example.com
 aws = AKIA1234567890ABCDEF
 token = ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG
@@ -226,6 +257,10 @@ token = ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG
     r = redact_text(text)
     assert r.total > 0
     assert "supersecretvalue123" not in r.text
+    assert "hunter2hunter2" not in r.text
+    assert 'PASSWORD = "hunter2"' not in r.text
+    assert 'DB_PASSWORD = "db-secret"' not in r.text
+    assert "[REDACTED:password_assignment:" in r.text
     assert "test@example.com" not in r.text
     assert "[REDACTED:" in r.text
 

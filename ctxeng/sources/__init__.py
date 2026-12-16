@@ -7,6 +7,8 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
+from pathspec import PathSpec
+
 from ctxeng.ignore import (
     is_ctxengignored,
     load_scoped_ignore_spec,
@@ -128,6 +130,8 @@ def collect_filesystem(
         Path(".ctxeng/examples"),
     }
     generated_ctxeng_files = {Path(".ctxeng/review-context.md")}
+    include_spec = PathSpec.from_lines("gitignore", include_patterns or [])
+    exclude_spec = PathSpec.from_lines("gitignore", exclude_patterns or [])
 
     for directory, dirnames, filenames in os.walk(root):
         # Prune generated and VCS directories before walking their contents.
@@ -187,11 +191,12 @@ def collect_filesystem(
                 if diagnostics is not None:
                     diagnostics[rel.as_posix()] = "excluded by allow/deny path rules"
                 continue
-            if include_patterns and not any(path.match(p) for p in include_patterns):
+            relative_path_text = rel.as_posix()
+            if include_patterns and not include_spec.match_file(relative_path_text):
                 if diagnostics is not None:
                     diagnostics[rel.as_posix()] = "does not match include patterns"
                 continue
-            if exclude_patterns and any(path.match(p) for p in exclude_patterns):
+            if exclude_patterns and exclude_spec.match_file(relative_path_text):
                 if diagnostics is not None:
                     diagnostics[rel.as_posix()] = "matches an exclude pattern"
                 continue

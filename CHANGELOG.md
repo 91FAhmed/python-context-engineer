@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.12] — 2026-12-16
+
+### Fixed
+
+- Fixed `ctx ci` import-graph option handling so CI context builds run with default and explicit graph settings.
+- Matched include and exclude globs with Git-style path semantics, including `backend/**/*.py` for files directly inside `backend/` and nested folders.
+- Redacted short values assigned to `PASSWORD`, `PASSWD`, and `PASSPHRASE` fields.
+- Prevented line chunking from stalling when overlap is at least as large as the chunk size.
+
 ## [0.1.11] — 2026-12-15
 
 ### Added

@@ -49,7 +49,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          pytest tests/ --cov=ctxeng --cov-report=xml --cov-report=term-missing --cov-fail-under=80
+          pytest tests/ --cov=ctxeng --cov-report=xml --cov-report=term-missing --cov-fail-under=90
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
