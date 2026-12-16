@@ -34,7 +34,8 @@ See the selection explanation, Git review workflow, and per-stage performance pr
 
 ### Full narrated walkthrough
 
-Here is a narrated walkthrough of ctxeng in action, including the task workflow, why files are selected, Git review context, profiling, and the benchmark scope. [Watch or download the video](assets/ctxeng-walkthrough-v2.mp4).
+Here is a narrated walkthrough of `ctxeng` in action, including the task workflow, why files are selected, Git review context, profiling, and the benchmark scope. [Watch or download the video](assets/ctxeng-walkthrough.mp4).
+
 
 <p align="center">
   <video controls width="100%" src="https://github.com/sayeem3051/python-context-engineer/raw/refs/heads/main/assets/ctxeng-walkthrough-v2.mp4">
