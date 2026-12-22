@@ -234,6 +234,9 @@ def collect_git_changed(
     Yields:
         (relative_path, content) for each changed file.
     """
+    if base.startswith("-"):
+        raise ValueError(f"Invalid git base ref {base!r}: must not start with '-'")
+
     changed: dict[str, set[str]] = {}
     root_abs = root.resolve()
     ignore_spec = load_scoped_ignore_spec(root, respect_gitignore=respect_gitignore)
@@ -246,7 +249,19 @@ def collect_git_changed(
     ]
     if base != "HEAD":
         diff_commands.append(
-            ("committed", ["git", "diff", "--name-status", "--find-renames", "-z", f"{base}...HEAD"])
+            (
+                "committed",
+                [
+                    "git",
+                    "diff",
+                    "--name-status",
+                    "--find-renames",
+                    "-z",
+                    "--end-of-options",
+                    f"{base}...HEAD",
+                    "--",
+                ],
+            )
         )
     for label, cmd in diff_commands:
         try:

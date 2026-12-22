@@ -242,6 +242,68 @@ def test_sources_collect_git_changed_parses_statuses_and_diagnostics(
     assert diagnostics["deleted.py"] == "staged:deleted"
 
 
+@pytest.mark.parametrize("bad_base", ["--output={marker}", "--ext-diff", "-n", "-"])
+def test_sources_collect_git_changed_rejects_option_like_base(
+    tmp_path: Path, bad_base: str
+) -> None:
+    import subprocess
+
+    from ctxeng.sources import collect_git_changed
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+    (tmp_path / "a.py").write_text("value = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp_path, check=True)
+    (tmp_path / "a.py").write_text("value = 2\n", encoding="utf-8")
+
+    marker = tmp_path / "injected"
+    base = bad_base.format(marker=marker)
+    with pytest.raises(ValueError, match="must not start with '-'"):
+        list(collect_git_changed(tmp_path, base=base))
+
+    assert not marker.exists()
+    assert not Path(f"{marker}...HEAD").exists()
+
+
+def test_sources_collect_git_changed_uses_end_of_options_for_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from ctxeng.sources import collect_git_changed
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+    (tmp_path / "initial.py").write_text("value = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp_path, check=True)
+    (tmp_path / "committed.py").write_text("value = 2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "add committed"], cwd=tmp_path, check=True)
+
+    commands: list[list[str]] = []
+    real_run = subprocess.run
+
+    def recording_run(cmd, *args, **kwargs):
+        commands.append(cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    import ctxeng.sources as sources_mod
+
+    monkeypatch.setattr(sources_mod.subprocess, "run", recording_run)
+    files = dict(collect_git_changed(tmp_path, base="HEAD~1"))
+
+    assert Path("committed.py") in files
+    committed_cmds = [cmd for cmd in commands if "HEAD~1...HEAD" in cmd]
+    assert len(committed_cmds) == 1
+    cmd = committed_cmds[0]
+    end_idx = cmd.index("--end-of-options")
+    assert cmd[end_idx + 1 :] == ["HEAD~1...HEAD", "--"]
+
+
 def test_redaction_masks_common_secrets_and_pii():
     from ctxeng.redaction import redact_text
 
